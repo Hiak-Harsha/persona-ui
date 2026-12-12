@@ -126,9 +126,12 @@ Or configure manually:
 
 Exposed MCP Tools:
 - `get_my_profile`
+- `search_references`
+- `create_project`
+- `generate_design_contract`
 - `get_project_contract`
 - `get_project_tokens`
-- `search_references`
+- `evaluate_design`
 - `submit_preference_feedback`
 
 ---

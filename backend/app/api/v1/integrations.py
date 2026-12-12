@@ -28,9 +28,11 @@ Briefly present the user's saved preferences/liked references from PERSONA UI an
 2. **Design Direction**: Whether to apply one of their saved liked references/profiles or customize theme polarity, density, and navigation for this specific project.
 
 If the project already has a `project_id` in PERSONA UI, call `get_project_contract` and `get_project_tokens` to retrieve the exact Personal Design Contract, CSS variables, and UX rules.
+Otherwise, once the user confirms their category and design direction, call `create_project` and `generate_design_contract` (passing any chosen `reference_ids`) to persist the project and retrieve its Personal Design Contract.
 
-## 3. Implement From the Contract & Record Feedback
+## 3. Implement From the Contract, Audit & Record Feedback
 - Use the retrieved CSS variables, typography, spacing, border-radius, and UX rules.
+- Call `evaluate_design` to verify WCAG contrast and anti-slop cleanliness.
 - If the user asks to adjust any visual or UX choice, call `submit_preference_feedback` so PERSONA UI learns for future projects without silently corrupting their global profile.
 """
 
