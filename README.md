@@ -113,8 +113,14 @@ python cli/persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_your_
 python cli/persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_your_key tokens <project_id> --out tokens.css
 ```
 
-### MCP Server (for AI Coding Agents)
-Configure your MCP client with:
+### MCP Server (One-Command Setup for Any User)
+Generate an API key in **06 · Integrations**, then run:
+```powershell
+python cli/persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_your_key setup-agent
+```
+This automatically installs the `persona-ui` MCP server into `~/.gemini/config/mcp_config.json` and the global `SKILL.md` into `~/.gemini/config/skills/persona-ui/SKILL.md` so your AI coding agent asks about your design preferences before building any UI.
+
+Or configure manually:
 - **Command**: `python /path/to/persona-ui/mcp/server.py`
 - **Env**: `PERSONA_UI_API_URL=http://127.0.0.1:8000`, `PERSONA_UI_API_KEY=pui_your_key`
 

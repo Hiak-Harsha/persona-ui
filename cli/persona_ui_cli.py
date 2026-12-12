@@ -39,9 +39,45 @@ def main() -> int:
     p_eval = sub.add_parser("evaluate", help="Evaluate project design contract")
     p_eval.add_argument("project_id")
 
+    p_setup = sub.add_parser("setup-agent", help="Install PERSONA UI MCP server and global skill for AI coding agents")
+    p_setup.add_argument(
+        "--config-dir",
+        default=str(Path.home() / ".gemini" / "config"),
+        help="Target agent config directory (default: ~/.gemini/config)",
+    )
+
     args = parser.parse_args()
     headers = _headers(args.api_key, args.token)
     base = args.api_url.rstrip("/")
+
+    if args.command == "setup-agent":
+        if not args.api_key:
+            print("Error: --api-key is required for setup-agent.", file=sys.stderr)
+            return 1
+        repo_root = Path(__file__).resolve().parents[1]
+        mcp_script = str(repo_root / "mcp" / "server.py")
+        config_dir = Path(args.config_dir)
+        config_dir.mkdir(parents=True, exist_ok=True)
+
+        mcp_cfg_path = config_dir / "mcp_config.json"
+        cfg = json.loads(mcp_cfg_path.read_text(encoding="utf-8")) if mcp_cfg_path.exists() else {"mcpServers": {}}
+        cfg.setdefault("mcpServers", {})["persona-ui"] = {
+            "command": sys.executable,
+            "args": [mcp_script],
+            "env": {"PERSONA_UI_API_URL": base, "PERSONA_UI_API_KEY": args.api_key},
+        }
+        mcp_cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+        skill_dir = config_dir / "skills" / "persona-ui"
+        skill_dir.mkdir(parents=True, exist_ok=True)
+        with httpx.Client(timeout=15.0) as client:
+            bundle = client.get(f"{base}/api/v1/integrations/agent-bundle", headers=headers)
+            bundle.raise_for_status()
+            skill_md = bundle.json()["skill_markdown"]
+        (skill_dir / "SKILL.md").write_text(skill_md, encoding="utf-8")
+        print(f"Installed persona-ui MCP server -> {mcp_cfg_path}")
+        print(f"Installed persona-ui agent skill -> {skill_dir / 'SKILL.md'}")
+        return 0
 
     with httpx.Client(timeout=15.0) as client:
         if args.command == "profile":

@@ -222,3 +222,11 @@ def test_feedback_promotion_components_and_quality_checks(client):
     assert any(p["pattern"] == "excessive_rounded_corners" for p in data["anti_patterns_detected"])
     assert any(not e["passed"] for e in data["evidence"] if e["check"] == "wcag_text_contrast")
 
+    # 4. Agent integration bundle endpoint returns portable MCP config & SKILL.md
+    bundle_res = client.get("/api/v1/integrations/agent-bundle", headers=headers)
+    assert bundle_res.status_code == 200
+    bundle = bundle_res.json()
+    assert "persona-ui" in bundle["mcp_server_entry"]
+    assert "setup-agent" in bundle["cli_setup_command"]
+    assert "PERSONA UI" in bundle["skill_markdown"]
+

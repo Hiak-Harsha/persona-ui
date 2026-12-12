@@ -11,10 +11,19 @@ interface ApiKeyItem {
   raw_key?: string;
 }
 
+interface AgentBundle {
+  api_url: string;
+  mcp_server_entry: Record<string, unknown>;
+  cli_setup_command: string;
+  skill_markdown: string;
+}
+
 export function IntegrationsSection() {
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [keyName, setKeyName] = useState("Coding Agent MCP");
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
+  const [bundle, setBundle] = useState<AgentBundle | null>(null);
+  const [copied, setCopied] = useState(false);
   const [consent, setConsent] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,10 +31,12 @@ export function IntegrationsSection() {
     Promise.all([
       apiRequest<ApiKeyItem[]>("/auth/api-keys"),
       apiRequest<{ behavioral_learning_consent: boolean }>("/auth/settings"),
+      apiRequest<AgentBundle>("/integrations/agent-bundle"),
     ])
-      .then(([k, s]) => {
+      .then(([k, s, b]) => {
         setKeys(k);
         setConsent(s.behavioral_learning_consent);
+        setBundle(b);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load integrations"));
   }, []);
@@ -53,6 +64,17 @@ export function IntegrationsSection() {
     });
   }
 
+  const setupCommand = bundle
+    ? bundle.cli_setup_command.replace("<YOUR_PUI_API_KEY>", newRawKey || "<YOUR_PUI_API_KEY>")
+    : "";
+
+  async function copyCommand() {
+    if (!setupCommand) return;
+    await navigator.clipboard.writeText(setupCommand);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   return (
     <div className="space-y-6">
       <header className="border-b border-[var(--pui-border)] pb-4">
@@ -65,7 +87,7 @@ export function IntegrationsSection() {
       {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
 
       <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-4">
-        <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">API Keys (X-API-Key)</div>
+        <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">1 · Generate API Key (X-API-Key)</div>
         <form onSubmit={createKey} className="flex gap-2">
           <input
             type="text"
@@ -99,6 +121,39 @@ export function IntegrationsSection() {
           )}
         </div>
       </div>
+
+      {bundle && (
+        <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">
+              2 · Connect AI Coding Agent CLI (Any User)
+            </div>
+            <button
+              type="button"
+              onClick={copyCommand}
+              className="px-3 py-1 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
+            >
+              {copied ? "Copied" : "Copy Command"}
+            </button>
+          </div>
+          <p className="text-xs text-[var(--pui-text-muted)]">
+            Run this once in your terminal to register the <code className="font-mono">persona-ui</code> MCP server and
+            global <code className="font-mono">SKILL.md</code> so your coding agent asks about your design preferences
+            before building any UI:
+          </p>
+          <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-x-auto">
+            {setupCommand}
+          </pre>
+          <details className="text-xs">
+            <summary className="cursor-pointer font-mono text-[11px] text-[var(--pui-text-muted)]">
+              Or paste raw mcp_config.json snippet manually
+            </summary>
+            <pre className="mt-2 text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-x-auto">
+              {JSON.stringify(bundle.mcp_server_entry, null, 2)}
+            </pre>
+          </details>
+        </div>
+      )}
 
       <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-2">
         <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">Privacy &amp; Learning Consent</div>
