@@ -43,6 +43,144 @@ CATEGORY_BASELINES: dict[str, dict[str, Any]] = {
     },
 }
 
+# Deterministic weighted domain-signal rules: (keywords, dimension, preference_key, value, weight, rationale)
+DOMAIN_SIGNAL_RULES: list[tuple[tuple[str, ...], str, str, str, float, str]] = [
+    (
+        ("log", "logs", "telemetry", "metrics", "monitor", "cli", "terminal", "ide", "kubernetes", "debug", "table", "grid"),
+        "visual",
+        "information_density",
+        "compact",
+        0.88,
+        "High-frequency operational/monitoring keywords detected; compact density maximizes scannable data per viewport.",
+    ),
+    (
+        ("log", "logs", "cli", "ide", "code", "developer", "shortcut", "fast", "power user", "search", "filter"),
+        "ux",
+        "keyboard_first_navigation",
+        "keyboard_first",
+        0.9,
+        "Power-user/developer workflow signals detected; keyboard-first navigation (⌘K, /) accelerates task completion.",
+    ),
+    (
+        ("research", "paper", "essay", "reading", "article", "knowledge", "notes", "editorial", "writing", "llm", "reasoning"),
+        "visual",
+        "typography_style",
+        "editorial_serif",
+        0.84,
+        "Long-form reading/research signals detected; editorial serif headings improve typographic hierarchy and reading comfort.",
+    ),
+    (
+        ("research", "paper", "portfolio", "story", "showcase", "gallery", "editorial", "calm", "minimal"),
+        "visual",
+        "information_density",
+        "spacious",
+        0.82,
+        "Editorial/showcase signals detected; spacious layout prevents visual fatigue and highlights primary content.",
+    ),
+    (
+        ("healthcare", "patient", "medical", "finance", "banking", "compliance", "wcag", "accessibility", "public", "government"),
+        "ux",
+        "accessibility_contrast_priority",
+        "wcag_aaa_high_contrast",
+        0.94,
+        "High-trust/accessibility-critical domain keywords detected; enforcing WCAG AAA contrast and high-visibility focus rings.",
+    ),
+    (
+        ("healthcare", "patient", "banking", "payment", "billing", "checkout", "consumer", "onboarding", "public"),
+        "ux",
+        "feedback_and_undo",
+        "explicit_confirm_modal",
+        0.85,
+        "High-consequence or consumer-facing workflow detected; explicit confirmation prevents accidental irreversible actions.",
+    ),
+    (
+        ("search", "filter", "catalog", "inventory", "table", "crm", "issue", "ticket", "list"),
+        "ux",
+        "search_and_filtering",
+        "instant_inline_filter",
+        0.86,
+        "List/catalog management signals detected; instant inline filtering outperforms modal-only search.",
+    ),
+    (
+        ("form", "wizard", "signup", "checkout", "intake", "application", "survey"),
+        "ux",
+        "form_validation_timing",
+        "realtime_inline",
+        0.84,
+        "Data-entry workflow detected; real-time inline validation reduces submission errors.",
+    ),
+]
+
+
+def calculate_recommended_preferences(
+    name: str,
+    category: str,
+    description: str,
+    target_users: str,
+    functional_requirements: list[str],
+    resolved_preferences: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """
+    Deterministic, explainable recommendation model fusing:
+      score = 0.45 * domain_signal + 0.30 * category_prior + 0.25 * user_preference_alignment
+    """
+    corpus = " ".join([name, description, target_users, *functional_requirements]).lower()
+    prefs = resolved_preferences.get("preferences", {})
+    baseline = CATEGORY_BASELINES.get(category, CATEGORY_BASELINES["saas"])
+
+    candidates: dict[str, dict[str, Any]] = {}
+
+    for keywords, dimension, key, value, signal_weight, rationale in DOMAIN_SIGNAL_RULES:
+        matched = [kw for kw in keywords if kw in corpus]
+        if not matched:
+            continue
+
+        # Category prior alignment
+        cat_prior = 0.5
+        if key == "information_density" and value == baseline["recommended_density"]:
+            cat_prior = 0.9
+        elif key == "keyboard_first_navigation" and ((value == "keyboard_first") == baseline["keyboard_first"]):
+            cat_prior = 0.9
+
+        # User Bradley-Terry / explicit preference alignment
+        user_pref = prefs.get(key)
+        user_align = 0.5
+        if user_pref:
+            user_align = 0.95 if user_pref.get("value") == value else 0.25
+
+        # Signal strength scales slightly with number of matched domain keywords
+        scaled_signal = min(0.98, signal_weight + 0.03 * max(0, len(matched) - 1))
+        score = round(0.45 * scaled_signal + 0.30 * cat_prior + 0.25 * user_align, 3)
+
+        existing = candidates.get(key)
+        if existing is None or score > existing["calculated_score"]:
+            candidates[key] = {
+                "dimension": dimension,
+                "preference_key": key,
+                "recommended_value": value,
+                "calculated_score": score,
+                "matched_signals": matched[:5],
+                "matches_user_profile": bool(user_pref and user_pref.get("value") == value),
+                "reason": f"{rationale} (Matched: {', '.join(matched[:4])})",
+            }
+
+    # Always include category baseline density if no density rule matched
+    if "information_density" not in candidates:
+        rec_density = baseline["recommended_density"]
+        user_pref = prefs.get("information_density")
+        candidates["information_density"] = {
+            "dimension": "visual",
+            "preference_key": "information_density",
+            "recommended_value": rec_density,
+            "calculated_score": 0.78,
+            "matched_signals": [category],
+            "matches_user_profile": bool(user_pref and user_pref.get("value") == rec_density),
+            "reason": f"Derived from '{category}' category baseline.",
+        }
+
+    ranked = sorted(candidates.values(), key=lambda x: x["calculated_score"], reverse=True)
+    return ranked
+
 
 def generate_project_brief(
     name: str,
@@ -57,6 +195,15 @@ def generate_project_brief(
     """Generate a Project Design Brief combining Project Context with Personal Preferences without blind overfitting."""
     baseline = CATEGORY_BASELINES.get(category, CATEGORY_BASELINES["saas"])
     prefs = resolved_preferences.get("preferences", {})
+
+    recommended_prefs = calculate_recommended_preferences(
+        name=name,
+        category=category,
+        description=description,
+        target_users=target_users,
+        functional_requirements=functional_requirements,
+        resolved_preferences=resolved_preferences,
+    )
 
     # Determine if user's global density preference conflicts with project category needs
     user_density = prefs.get("information_density", {}).get("value")
@@ -87,5 +234,6 @@ def generate_project_brief(
             "accessibility_target": accessibility_level,
         },
         "context_adaptations": adaptations,
+        "recommended_preferences": recommended_prefs,
         "key_workflows": functional_requirements[:6] if functional_requirements else ["Primary workspace", "Search & filter", "Settings"],
     }

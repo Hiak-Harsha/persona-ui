@@ -14,6 +14,15 @@ interface ProjectItem {
     rationale?: string;
     effective_decisions?: Record<string, unknown>;
     context_adaptations?: string[];
+    recommended_preferences?: Array<{
+      dimension: string;
+      preference_key: string;
+      recommended_value: string;
+      calculated_score: number;
+      matched_signals: string[];
+      matches_user_profile: boolean;
+      reason: string;
+    }>;
   };
 }
 
@@ -267,6 +276,42 @@ export function ProjectsSection() {
                   </div>
                 )}
               </div>
+
+              {selected.context_brief?.recommended_preferences &&
+                selected.context_brief.recommended_preferences.length > 0 && (
+                  <div className="border border-[var(--pui-border)] bg-[var(--pui-bg)]">
+                    <div className="px-4 py-2.5 border-b border-[var(--pui-border)] text-[10px] font-mono uppercase text-[var(--pui-accent)]">
+                      Calculated UI &amp; UX Recommendations (Domain + Category + Your Profile)
+                    </div>
+                    <div className="divide-y divide-[var(--pui-border)]">
+                      {selected.context_brief.recommended_preferences.map((rec) => (
+                        <div
+                          key={rec.preference_key}
+                          className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div>
+                            <div className="text-xs font-mono">
+                              <span className="text-[var(--pui-text-muted)]">[{rec.dimension}]</span>{" "}
+                              <span className="font-semibold">{rec.preference_key}</span> →{" "}
+                              <span className="text-[var(--pui-accent)]">{rec.recommended_value}</span>
+                              <span className="ml-2 text-[10px] text-[var(--pui-text-muted)]">
+                                Score {Math.round(rec.calculated_score * 100)}%
+                              </span>
+                            </div>
+                            <div className="text-xs text-[var(--pui-text-muted)] mt-0.5">{rec.reason}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => applyProjectOverride(rec.preference_key, rec.recommended_value)}
+                            className="px-2.5 py-1 text-[10px] font-mono uppercase border border-[var(--pui-border)] bg-[var(--pui-surface)] hover:border-[var(--pui-text)] shrink-0"
+                          >
+                            Apply Override
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               {spec && (
                 <div className="space-y-4">

@@ -265,3 +265,38 @@ def test_feedback_promotion_components_and_quality_checks(client):
     assert any(p["pattern"] == "excessive_gradients" for p in audit["anti_patterns_detected"])
     assert any(not e["passed"] for e in audit["evidence"] if e["check"] == "semantic_main_landmark")
 
+
+def test_calculated_project_recommendations(client):
+    headers = _register_and_auth(client, "dave@example.com", "dave_arch")
+
+    # Project 1: High-frequency developer telemetry & CLI tool
+    p1 = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={
+            "name": "KubeLog CLI Console",
+            "category": "developer_tool",
+            "description": "Real-time Kubernetes logs, telemetry metrics, and keyboard shortcuts for power users.",
+        },
+    )
+    assert p1.status_code == 201
+    recs1 = {r["preference_key"]: r for r in p1.json()["context_brief"]["recommended_preferences"]}
+    assert recs1["information_density"]["recommended_value"] == "compact"
+    assert recs1["keyboard_first_navigation"]["recommended_value"] == "keyboard_first"
+    assert recs1["information_density"]["calculated_score"] > 0.75
+
+    # Project 2: Healthcare patient intake portal requiring WCAG AAA
+    p2 = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={
+            "name": "Patient Care Intake",
+            "category": "saas",
+            "description": "Public healthcare patient portal with medical compliance, intake forms, and WCAG accessibility.",
+        },
+    )
+    assert p2.status_code == 201
+    recs2 = {r["preference_key"]: r for r in p2.json()["context_brief"]["recommended_preferences"]}
+    assert recs2["accessibility_contrast_priority"]["recommended_value"] == "wcag_aaa_high_contrast"
+    assert recs2["feedback_and_undo"]["recommended_value"] == "explicit_confirm_modal"
+
