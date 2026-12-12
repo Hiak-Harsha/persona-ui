@@ -33,3 +33,18 @@ body {
 code, pre, .font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
+
+/* High-contrast keyboard focus indicator (WCAG 2.4.7 / 2.4.11) */
+:focus-visible {
+  outline: 2px solid var(--pui-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

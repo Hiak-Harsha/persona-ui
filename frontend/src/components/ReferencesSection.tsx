@@ -39,6 +39,8 @@ interface ReferenceItem {
 export function ReferencesSection() {
   const [refs, setRefs] = useState<ReferenceItem[]>([]);
   const [selected, setSelected] = useState<ReferenceItem | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
   const [showRawJson, setShowRawJson] = useState(false);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("developer_tool");
@@ -47,12 +49,18 @@ export function ReferencesSection() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadRefs() {
+  async function loadRefs(q = searchQuery, cat = filterCategory) {
     try {
-      const data = await apiRequest<ReferenceItem[]>("/references");
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (cat) params.set("category", cat);
+      const qs = params.toString() ? `?${params.toString()}` : "";
+      const data = await apiRequest<ReferenceItem[]>(`/references${qs}`);
       setRefs(data);
       if (data.length > 0) {
         setSelected((prev) => (prev ? data.find((d) => d.id === prev.id) || data[0] : data[0]));
+      } else {
+        setSelected(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load references");
@@ -227,8 +235,38 @@ export function ReferencesSection() {
 
       <div className="grid md:grid-cols-12 border border-[var(--pui-border)] bg-[var(--pui-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
         <div className="md:col-span-4 divide-y divide-[var(--pui-border)]">
-          <div className="px-4 py-2.5 text-[10px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)] bg-[var(--pui-bg)]">
-            Catalog ({refs.length})
+          <div className="p-3 bg-[var(--pui-bg)] space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)]">
+              Catalog ({refs.length})
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  loadRefs(e.target.value, filterCategory);
+                }}
+                placeholder="Search title, tags..."
+                aria-label="Search references"
+                className="flex-1 px-2 py-1 text-xs bg-[var(--pui-surface)] border border-[var(--pui-border)] rounded-[2px]"
+              />
+              <select
+                value={filterCategory}
+                onChange={(e) => {
+                  setFilterCategory(e.target.value);
+                  loadRefs(searchQuery, e.target.value);
+                }}
+                aria-label="Filter by category"
+                className="px-2 py-1 text-xs bg-[var(--pui-surface)] border border-[var(--pui-border)] rounded-[2px]"
+              >
+                <option value="">All</option>
+                <option value="developer_tool">Dev</option>
+                <option value="ai_research">AI</option>
+                <option value="portfolio">Portfolio</option>
+                <option value="saas">SaaS</option>
+              </select>
+            </div>
           </div>
           {refs.length === 0 ? (
             <div className="p-6 text-xs text-[var(--pui-text-muted)]">No references yet. Add one above.</div>

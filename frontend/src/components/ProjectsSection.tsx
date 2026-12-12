@@ -26,6 +26,7 @@ interface GeneratedSpec {
     radius: Record<string, string>;
     spacing: Record<string, number>;
   };
+  ux_spec: Record<string, unknown>;
   contract: Record<string, unknown>;
   css_variables: string;
   tailwind_config: string;
@@ -35,7 +36,8 @@ export function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [selected, setSelected] = useState<ProjectItem | null>(null);
   const [spec, setSpec] = useState<GeneratedSpec | null>(null);
-  const [artifactTab, setArtifactTab] = useState<"specimen" | "css" | "contract">("specimen");
+  const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "contract">("specimen");
+  const [overrideNotice, setOverrideNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("developer_tool");
   const [description, setDescription] = useState("");
@@ -87,10 +89,26 @@ export function ProjectsSection() {
       });
       setSpec(generated);
       setArtifactTab("specimen");
+      setOverrideNotice(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate design contract");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function applyProjectOverride(key: string, value: string) {
+    if (!selected) return;
+    setError(null);
+    try {
+      await apiRequest(`/projects/${selected.id}/overrides`, {
+        method: "PUT",
+        body: JSON.stringify({ project_overrides: { [key]: value } }),
+      });
+      setOverrideNotice(`Applied project override '${key} = ${value}' (Global Profile untouched).`);
+      await handleGenerate(selected.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to apply project override");
     }
   }
 
@@ -198,15 +216,37 @@ export function ProjectsSection() {
                     ID: {selected.id} · {selected.category}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleGenerate(selected.id)}
-                  className="px-4 py-2 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-accent)] text-white rounded-[2px] hover:opacity-90"
-                >
-                  Generate Contract →
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyProjectOverride("theme_mode", "light")}
+                    className="px-2.5 py-1.5 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
+                  >
+                    Override Light
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyProjectOverride("theme_mode", "dark")}
+                    className="px-2.5 py-1.5 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
+                  >
+                    Override Dark
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleGenerate(selected.id)}
+                    className="px-4 py-2 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-accent)] text-white rounded-[2px] hover:opacity-90"
+                  >
+                    Generate Contract →
+                  </button>
+                </div>
               </div>
+
+              {overrideNotice && (
+                <div aria-live="polite" className="p-2.5 border border-emerald-300 bg-emerald-50 text-xs font-mono">
+                  {overrideNotice}
+                </div>
+              )}
 
               {/* Context Brief */}
               <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-bg)] space-y-2">
@@ -231,7 +271,7 @@ export function ProjectsSection() {
               {spec && (
                 <div className="space-y-4">
                   <div className="flex border-b border-[var(--pui-border)] gap-4">
-                    {(["specimen", "css", "contract"] as const).map((tab) => (
+                    {(["specimen", "ux", "css", "contract"] as const).map((tab) => (
                       <button
                         key={tab}
                         type="button"
@@ -242,7 +282,13 @@ export function ProjectsSection() {
                             : "border-transparent text-[var(--pui-text-muted)]"
                         }`}
                       >
-                        {tab === "specimen" ? "Live Specimen" : tab === "css" ? "CSS Variables" : "Contract JSON"}
+                        {tab === "specimen"
+                          ? "Live Specimen"
+                          : tab === "ux"
+                          ? "UX & A11y Spec"
+                          : tab === "css"
+                          ? "CSS Variables"
+                          : "Contract JSON"}
                       </button>
                     ))}
                   </div>
@@ -286,6 +332,12 @@ export function ProjectsSection() {
                         </p>
                       </div>
                     </div>
+                  )}
+
+                  {artifactTab === "ux" && (
+                    <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-72">
+                      {JSON.stringify(spec.ux_spec, null, 2)}
+                    </pre>
                   )}
 
                   {artifactTab === "css" && (

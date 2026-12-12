@@ -103,11 +103,31 @@ def evaluate_design_contract(contract: dict[str, Any]) -> dict[str, Any]:
         }
     )
 
+    # 6. Accessibility & Keyboard contract completeness
+    a11y = ux.get("accessibility_rules", {})
+    resp = ux.get("responsive_interaction", {})
+    has_focus = bool(a11y.get("focus_ring"))
+    has_reduced_motion = bool(a11y.get("reduced_motion"))
+    touch_px = int(resp.get("touch_target_min_px", 44)) if resp else 44
+    a11y_passed = has_focus and has_reduced_motion and touch_px >= 44
+    a11y_score = 96.0 if a11y_passed else 65.0
+    evidence.append(
+        {
+            "check": "accessibility_and_keyboard_contract",
+            "measured_value": {"focus_ring": has_focus, "reduced_motion": has_reduced_motion, "touch_px": touch_px},
+            "threshold": "focus_ring + reduced_motion + touch_target >= 44px",
+            "passed": a11y_passed,
+        }
+    )
+    if not a11y_passed:
+        recommendations.append("Ensure focus_ring, prefers-reduced-motion, and >= 44px touch targets are defined.")
+
     dimension_scores = {
         "color_contrast": contrast_score,
         "typography_hierarchy": typo_score,
         "spacing_consistency": spacing_score,
         "ux_completeness": ux_score,
+        "accessibility_contract": a11y_score,
         "anti_slop_cleanliness": 100.0 if not anti_patterns else max(50.0, 100.0 - 20.0 * len(anti_patterns)),
     }
     overall_score = round(sum(dimension_scores.values()) / len(dimension_scores), 1)

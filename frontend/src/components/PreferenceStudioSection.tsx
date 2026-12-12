@@ -107,14 +107,67 @@ function MiniatureSpecimen({ prefKey, value }: { prefKey: string; value: string 
     );
   }
 
-  const isSharp = value.includes("4px") || value === "inline_editing";
+  if (prefKey === "keyboard_first_navigation") {
+    const isKbd = value === "keyboard_first";
+    return (
+      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center gap-2">
+        {isKbd ? (
+          <div className="flex items-center gap-1.5 text-[11px] font-mono">
+            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">⌘K</kbd>
+            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">/</kbd>
+            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">ESC</kbd>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-3 py-1 bg-[var(--pui-text)] text-[var(--pui-surface)]">New Item</span>
+            <span className="px-3 py-1 border border-[var(--pui-border)] bg-[var(--pui-surface)]">Filter</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (prefKey === "accessibility_contrast_priority") {
+    const isAAA = value === "wcag_aaa_high_contrast";
+    return (
+      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-between">
+        <div
+          className={`px-3 py-1.5 text-xs font-mono ${
+            isAAA ? "bg-[#000000] text-white ring-2 ring-[var(--pui-accent)] ring-offset-2" : "bg-[var(--pui-surface)] border border-[var(--pui-border)]"
+          }`}
+        >
+          {isAAA ? "AAA · 12.6:1 + 2px Focus" : "AA · 5.2:1 Balanced"}
+        </div>
+      </div>
+    );
+  }
+
+  if (prefKey === "feedback_and_undo") {
+    const isUndo = value === "optimistic_toast_undo";
+    return (
+      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center">
+        {isUndo ? (
+          <div className="px-3 py-1.5 bg-[var(--pui-text)] text-[var(--pui-surface)] text-[11px] font-mono flex items-center gap-3">
+            <span>Archived</span>
+            <span className="text-[var(--pui-accent)] underline">UNDO</span>
+          </div>
+        ) : (
+          <div className="px-3 py-1.5 bg-[var(--pui-surface)] border border-[var(--pui-border-strong)] text-[11px] flex items-center gap-2">
+            <span>Confirm delete?</span>
+            <span className="px-1.5 py-0.5 bg-[var(--pui-danger)] text-white text-[10px]">Delete</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center">
       <div
         className="px-4 py-2 border border-[var(--pui-text)] bg-[var(--pui-surface)] text-xs font-mono"
-        style={{ borderRadius: value.includes("12px") ? "12px" : isSharp ? "2px" : "6px" }}
+        style={{ borderRadius: value.includes("12px") ? "12px" : "2px" }}
       >
-        {value.replace("_", " ")}
+        {value.replace(/_/g, " ")}
       </div>
     </div>
   );
@@ -123,6 +176,7 @@ function MiniatureSpecimen({ prefKey, value }: { prefKey: string; value: string 
 export function PreferenceStudioSection() {
   const [pair, setPair] = useState<TrainingPair | null>(null);
   const [prefs, setPrefs] = useState<PreferenceItem[]>([]);
+  const [dimFilter, setDimFilter] = useState<"all" | "visual" | "ux">("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -166,13 +220,18 @@ export function PreferenceStudioSection() {
     }
   }
 
+  const filteredPrefs = prefs.filter((p) => (dimFilter === "all" ? true : p.dimension === dimFilter));
+
   return (
     <div className="space-y-8">
       <header className="border-b border-[var(--pui-border)] pb-4">
         <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
-          03 · BRADLEY-TERRY CALIBRATION
+          03 · VISUAL, UX &amp; ACCESSIBILITY CALIBRATION
         </div>
         <h1 className="font-display text-4xl mt-1">Preference Studio</h1>
+        <p className="text-xs text-[var(--pui-text-muted)] mt-1">
+          Calibrates 15+ visual, interaction, workflow, loading, motion, and WCAG accessibility dimensions.
+        </p>
       </header>
 
       {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
@@ -221,19 +280,38 @@ export function PreferenceStudioSection() {
       )}
 
       <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)]">
-        <div className="px-5 py-3 border-b border-[var(--pui-border)] text-[11px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)]">
-          Learned Preferences Ledger ({prefs.length})
+        <div className="px-5 py-3 border-b border-[var(--pui-border)] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)]">
+            Learned Preferences Ledger ({filteredPrefs.length})
+          </span>
+          <div className="flex gap-1.5">
+            {(["all", "visual", "ux"] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDimFilter(d)}
+                className={`px-2 py-0.5 text-[10px] font-mono uppercase border ${
+                  dimFilter === d
+                    ? "border-[var(--pui-accent)] text-[var(--pui-accent)]"
+                    : "border-[var(--pui-border)] text-[var(--pui-text-muted)]"
+                }`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
         </div>
-        {prefs.length === 0 ? (
+        {filteredPrefs.length === 0 ? (
           <div className="p-6 text-xs text-[var(--pui-text-muted)]">
             Complete a comparison above to record your first preference observation.
           </div>
         ) : (
           <div className="divide-y divide-[var(--pui-border)]">
-            {prefs.map((p) => (
+            {filteredPrefs.map((p) => (
               <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-mono">
+                    <span className="text-[var(--pui-text-muted)]">[{p.dimension}]</span>{" "}
                     <span className="text-[var(--pui-accent)]">{p.preference_key}</span> ={" "}
                     <span className="font-semibold">{String(p.selected_value?.value ?? p.selected_value)}</span>
                   </div>

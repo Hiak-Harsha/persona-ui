@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { AuthPanel } from "@/components/AuthPanel";
+import { CommandPalette } from "@/components/CommandPalette";
+import { ComponentsSection } from "@/components/ComponentsSection";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { OverviewSection } from "@/components/OverviewSection";
 import { PreferenceStudioSection } from "@/components/PreferenceStudioSection";
@@ -11,12 +13,13 @@ import { RemixAndQualitySection } from "@/components/RemixAndQualitySection";
 import { apiRequest, getStoredToken, setStoredToken } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { id: "overview", num: "01", label: "Overview" },
-  { id: "references", num: "02", label: "Reference DNA" },
-  { id: "preferences", num: "03", label: "Preference Studio" },
-  { id: "projects", num: "04", label: "Projects & Contracts" },
-  { id: "remix", num: "05", label: "Remix & Audit" },
-  { id: "integrations", num: "06", label: "Integrations" },
+  { id: "overview", num: "01", label: "Overview", hint: "Metrics & pipeline" },
+  { id: "references", num: "02", label: "Reference DNA", hint: "Search, starters, DNA" },
+  { id: "preferences", num: "03", label: "Preference Studio", hint: "Pairwise calibration" },
+  { id: "projects", num: "04", label: "Projects & Contracts", hint: "Briefs, overrides, tokens" },
+  { id: "remix", num: "05", label: "Remix & Audit", hint: "Conflicts & WCAG check" },
+  { id: "components", num: "06", label: "Component Library", hint: "Contracts & code" },
+  { id: "integrations", num: "07", label: "Integrations", hint: "API keys, CLI, MCP" },
 ];
 
 export default function HomePage() {
@@ -24,6 +27,7 @@ export default function HomePage() {
   const [checking, setChecking] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [userEmail, setUserEmail] = useState("");
+  const [cmdOpen, setCmdOpen] = useState(false);
 
   async function verifySession() {
     const token = getStoredToken();
@@ -48,6 +52,17 @@ export default function HomePage() {
     verifySession();
   }, []);
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center text-xs font-mono text-[var(--pui-text-muted)]">
@@ -62,12 +77,39 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[var(--pui-bg)]">
-      <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-[var(--pui-border)] bg-[var(--pui-surface)] flex flex-col justify-between shrink-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--pui-text)] focus:text-[var(--pui-surface)] focus:text-xs focus:font-mono"
+      >
+        Skip to main content
+      </a>
+
+      <CommandPalette
+        open={cmdOpen}
+        items={NAV_ITEMS}
+        onClose={() => setCmdOpen(false)}
+        onSelect={setActiveTab}
+      />
+
+      <aside
+        aria-label="Workspace navigation"
+        className="w-full md:w-64 border-b md:border-b-0 md:border-r border-[var(--pui-border)] bg-[var(--pui-surface)] flex flex-col justify-between shrink-0"
+      >
         <div>
           <div className="px-5 py-5 border-b border-[var(--pui-border)]">
-            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.16em]">
-              <span className="inline-block w-2 h-2 bg-[var(--pui-accent)]" />
-              PERSONA UI
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.16em]">
+                <span className="inline-block w-2 h-2 bg-[var(--pui-accent)]" />
+                PERSONA UI
+              </div>
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                aria-label="Open command palette"
+                className="px-1.5 py-0.5 text-[10px] font-mono border border-[var(--pui-border)] text-[var(--pui-text-muted)] hover:border-[var(--pui-text)]"
+              >
+                ⌘K
+              </button>
             </div>
             <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-1.5 truncate">
               {userEmail}
@@ -81,6 +123,7 @@ export default function HomePage() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`w-full text-left px-5 py-3 text-xs flex items-center gap-3 transition-colors ${
                     active
@@ -112,12 +155,13 @@ export default function HomePage() {
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-6 lg:p-10 max-w-6xl">
+      <main id="main-content" className="flex-1 min-w-0 p-6 lg:p-10 max-w-6xl">
         {activeTab === "overview" && <OverviewSection onNavigate={setActiveTab} />}
         {activeTab === "references" && <ReferencesSection />}
         {activeTab === "preferences" && <PreferenceStudioSection />}
         {activeTab === "projects" && <ProjectsSection />}
         {activeTab === "remix" && <RemixAndQualitySection />}
+        {activeTab === "components" && <ComponentsSection />}
         {activeTab === "integrations" && <IntegrationsSection />}
       </main>
     </div>
