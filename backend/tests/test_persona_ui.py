@@ -234,3 +234,34 @@ def test_feedback_promotion_components_and_quality_checks(client):
     assert "setup-agent" in bundle["cli_setup_command"]
     assert "PERSONA UI" in bundle["skill_markdown"]
 
+    # 5. Portable .persona.json import
+    imp_res = client.post(
+        "/api/v1/profiles/import",
+        headers=headers,
+        json={
+            "name": "Imported Studio",
+            "slug": "imported-studio",
+            "scope_level": "category",
+            "project_category": "developer_tool",
+            "preferences": [
+                {"dimension": "ux", "preference_key": "keyboard_first_navigation", "selected_value": "keyboard_first"}
+            ],
+        },
+    )
+    assert imp_res.status_code == 201
+    assert imp_res.json()["slug"] == "imported-studio"
+
+    # 6. HTML snapshot WCAG & anti-slop audit
+    audit_res = client.post(
+        "/api/v1/designs/audit-url",
+        headers=headers,
+        json={
+            "url": "http://localhost:3000",
+            "html_snapshot": "<html><body><div class='rounded-3xl rounded-3xl rounded-3xl rounded-3xl rounded-3xl rounded-3xl bg-gradient- bg-gradient- bg-gradient- bg-gradient-'><input type='text'></div></body></html>",
+        },
+    )
+    assert audit_res.status_code == 200
+    audit = audit_res.json()
+    assert any(p["pattern"] == "excessive_gradients" for p in audit["anti_patterns_detected"])
+    assert any(not e["passed"] for e in audit["evidence"] if e["check"] == "semantic_main_landmark")
+

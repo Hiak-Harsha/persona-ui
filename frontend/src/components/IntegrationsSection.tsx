@@ -23,6 +23,7 @@ export function IntegrationsSection() {
   const [keyName, setKeyName] = useState("Coding Agent MCP");
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
   const [bundle, setBundle] = useState<AgentBundle | null>(null);
+  const [targetClient, setTargetClient] = useState<"antigravity" | "claude" | "cursor" | "all">("all");
   const [copied, setCopied] = useState(false);
   const [consent, setConsent] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function IntegrationsSection() {
   }
 
   const setupCommand = bundle
-    ? bundle.cli_setup_command.replace("<YOUR_PUI_API_KEY>", newRawKey || "<YOUR_PUI_API_KEY>")
+    ? `${bundle.cli_setup_command.replace("<YOUR_PUI_API_KEY>", newRawKey || "<YOUR_PUI_API_KEY>")} --target ${targetClient}`
     : "";
 
   async function copyCommand() {
@@ -124,17 +125,30 @@ export function IntegrationsSection() {
 
       {bundle && (
         <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">
               2 · Connect AI Coding Agent CLI (Any User)
             </div>
-            <button
-              type="button"
-              onClick={copyCommand}
-              className="px-3 py-1 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
-            >
-              {copied ? "Copied" : "Copy Command"}
-            </button>
+            <div className="flex items-center gap-2">
+              <select
+                value={targetClient}
+                onChange={(e) => setTargetClient(e.target.value as "antigravity" | "claude" | "cursor" | "all")}
+                aria-label="Target AI coding agent"
+                className="px-2 py-1 text-[11px] font-mono bg-[var(--pui-bg)] border border-[var(--pui-border)]"
+              >
+                <option value="all">All (Antigravity + Claude + Cursor)</option>
+                <option value="antigravity">Antigravity CLI</option>
+                <option value="claude">Claude Code</option>
+                <option value="cursor">Cursor</option>
+              </select>
+              <button
+                type="button"
+                onClick={copyCommand}
+                className="px-3 py-1 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
+              >
+                {copied ? "Copied" : "Copy Command"}
+              </button>
+            </div>
           </div>
           <p className="text-xs text-[var(--pui-text-muted)]">
             Run this once in your terminal to register the <code className="font-mono">persona-ui</code> MCP server and

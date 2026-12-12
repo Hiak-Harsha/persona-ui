@@ -1,9 +1,11 @@
 """PERSONA UI Developer CLI.
 
 Usage:
-  python persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_xxx profile
-  python persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_xxx contract <project_id>
-  python persona_ui_cli.py --api-url http://127.0.0.1:8000 --api-key pui_xxx tokens <project_id> --out tokens.css
+  python persona_ui_cli.py --api-url http://127.0.0.1:8001 --api-key pui_xxx profile
+  python persona_ui_cli.py --api-url http://127.0.0.1:8001 --api-key pui_xxx export-profile --out my.persona.json
+  python persona_ui_cli.py --api-url http://127.0.0.1:8001 --api-key pui_xxx import-profile my.persona.json
+  python persona_ui_cli.py --api-url http://127.0.0.1:8001 --api-key pui_xxx audit http://localhost:3000
+  python persona_ui_cli.py --api-url http://127.0.0.1:8001 --api-key pui_xxx setup-agent --target all
 """
 import argparse
 import json
@@ -20,6 +22,13 @@ def _headers(api_key: str | None, token: str | None) -> dict[str, str]:
     return {}
 
 
+def _write_mcp_entry(cfg_path: Path, entry: dict) -> None:
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {"mcpServers": {}}
+    cfg.setdefault("mcpServers", {})["persona-ui"] = entry
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="persona-ui", description="PERSONA UI Developer CLI")
     parser.add_argument("--api-url", default="http://127.0.0.1:8000", help="Base API URL")
@@ -28,6 +37,12 @@ def main() -> int:
 
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("profile", help="Fetch default personal design profile and preferences")
+
+    p_exp = sub.add_parser("export-profile", help="Export default profile as portable .persona.json")
+    p_exp.add_argument("--out", default="persona.json", help="Output .persona.json file path")
+
+    p_imp = sub.add_parser("import-profile", help="Import a .persona.json profile")
+    p_imp.add_argument("file", help="Path to .persona.json file")
 
     p_contract = sub.add_parser("contract", help="Fetch project Personal Design Contract")
     p_contract.add_argument("project_id")
@@ -39,11 +54,20 @@ def main() -> int:
     p_eval = sub.add_parser("evaluate", help="Evaluate project design contract")
     p_eval.add_argument("project_id")
 
-    p_setup = sub.add_parser("setup-agent", help="Install PERSONA UI MCP server and global skill for AI coding agents")
+    p_audit = sub.add_parser("audit", help="Audit a live URL (including localhost) for WCAG landmarks and AI-slop")
+    p_audit.add_argument("url")
+
+    p_setup = sub.add_parser("setup-agent", help="Install PERSONA UI MCP server and skill for AI coding agents")
+    p_setup.add_argument(
+        "--target",
+        choices=["antigravity", "claude", "cursor", "all"],
+        default="antigravity",
+        help="Target agent client (default: antigravity)",
+    )
     p_setup.add_argument(
         "--config-dir",
         default=str(Path.home() / ".gemini" / "config"),
-        help="Target agent config directory (default: ~/.gemini/config)",
+        help="Antigravity config directory (default: ~/.gemini/config)",
     )
 
     args = parser.parse_args()
@@ -56,27 +80,35 @@ def main() -> int:
             return 1
         repo_root = Path(__file__).resolve().parents[1]
         mcp_script = str(repo_root / "mcp" / "server.py")
-        config_dir = Path(args.config_dir)
-        config_dir.mkdir(parents=True, exist_ok=True)
-
-        mcp_cfg_path = config_dir / "mcp_config.json"
-        cfg = json.loads(mcp_cfg_path.read_text(encoding="utf-8")) if mcp_cfg_path.exists() else {"mcpServers": {}}
-        cfg.setdefault("mcpServers", {})["persona-ui"] = {
+        entry = {
             "command": sys.executable,
             "args": [mcp_script],
             "env": {"PERSONA_UI_API_URL": base, "PERSONA_UI_API_KEY": args.api_key},
         }
-        mcp_cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
-        skill_dir = config_dir / "skills" / "persona-ui"
-        skill_dir.mkdir(parents=True, exist_ok=True)
-        with httpx.Client(timeout=15.0) as client:
-            bundle = client.get(f"{base}/api/v1/integrations/agent-bundle", headers=headers)
-            bundle.raise_for_status()
-            skill_md = bundle.json()["skill_markdown"]
-        (skill_dir / "SKILL.md").write_text(skill_md, encoding="utf-8")
-        print(f"Installed persona-ui MCP server -> {mcp_cfg_path}")
-        print(f"Installed persona-ui agent skill -> {skill_dir / 'SKILL.md'}")
+        if args.target in ("antigravity", "all"):
+            config_dir = Path(args.config_dir)
+            _write_mcp_entry(config_dir / "mcp_config.json", entry)
+            skill_dir = config_dir / "skills" / "persona-ui"
+            skill_dir.mkdir(parents=True, exist_ok=True)
+            with httpx.Client(timeout=15.0) as client:
+                bundle = client.get(f"{base}/api/v1/integrations/agent-bundle", headers=headers)
+                bundle.raise_for_status()
+                skill_md = bundle.json()["skill_markdown"]
+            (skill_dir / "SKILL.md").write_text(skill_md, encoding="utf-8")
+            print(f"[Antigravity] Installed MCP -> {config_dir / 'mcp_config.json'}")
+            print(f"[Antigravity] Installed Skill -> {skill_dir / 'SKILL.md'}")
+
+        if args.target in ("claude", "all"):
+            claude_cfg = Path.cwd() / ".mcp.json"
+            _write_mcp_entry(claude_cfg, entry)
+            print(f"[Claude Code] Installed MCP -> {claude_cfg}")
+
+        if args.target in ("cursor", "all"):
+            cursor_cfg = Path.cwd() / ".cursor" / "mcp.json"
+            _write_mcp_entry(cursor_cfg, entry)
+            print(f"[Cursor] Installed MCP -> {cursor_cfg}")
+
         return 0
 
     with httpx.Client(timeout=15.0) as client:
@@ -86,6 +118,18 @@ def main() -> int:
             prefs = client.get(f"{base}/api/v1/profiles/me/preferences", headers=headers)
             prefs.raise_for_status()
             print(json.dumps({"profile": prof.json(), "preferences": prefs.json()}, indent=2))
+        elif args.command == "export-profile":
+            prof = client.get(f"{base}/api/v1/profiles/me", headers=headers)
+            prof.raise_for_status()
+            exp = client.get(f"{base}/api/v1/profiles/{prof.json()['id']}/export", headers=headers)
+            exp.raise_for_status()
+            Path(args.out).write_text(json.dumps(exp.json(), indent=2), encoding="utf-8")
+            print(f"Exported profile to {args.out}")
+        elif args.command == "import-profile":
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            res = client.post(f"{base}/api/v1/profiles/import", headers=headers, json=payload)
+            res.raise_for_status()
+            print(json.dumps(res.json(), indent=2))
         elif args.command == "contract":
             res = client.get(f"{base}/api/v1/projects/{args.project_id}/design", headers=headers)
             res.raise_for_status()
@@ -104,6 +148,16 @@ def main() -> int:
                 f"{base}/api/v1/designs/evaluate",
                 headers=headers,
                 json={"project_id": args.project_id},
+            )
+            res.raise_for_status()
+            print(json.dumps(res.json(), indent=2))
+        elif args.command == "audit":
+            page_resp = client.get(args.url, follow_redirects=True)
+            page_resp.raise_for_status()
+            res = client.post(
+                f"{base}/api/v1/designs/audit-url",
+                headers=headers,
+                json={"url": args.url, "html_snapshot": page_resp.text},
             )
             res.raise_for_status()
             print(json.dumps(res.json(), indent=2))

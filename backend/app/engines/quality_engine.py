@@ -139,3 +139,70 @@ def evaluate_design_contract(contract: dict[str, Any]) -> dict[str, Any]:
         "evidence": evidence,
         "recommendations": recommendations,
     }
+
+
+def audit_html_document(html: str, source_label: str = "html") -> dict[str, Any]:
+    """Audit rendered or static HTML for WCAG accessibility landmarks, semantics, and AI-slop patterns."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html[:400_000], "html.parser")
+    evidence: list[dict[str, Any]] = []
+    anti_patterns: list[dict[str, str]] = []
+    recommendations: list[str] = []
+
+    html_tag = soup.find("html")
+    has_lang = bool(html_tag and html_tag.get("lang"))
+    has_main = bool(soup.find("main"))
+    has_viewport = bool(soup.find("meta", attrs={"name": "viewport"}))
+
+    imgs = soup.find_all("img")
+    missing_alt = sum(1 for img in imgs if img.get("alt") is None)
+
+    inputs = [i for i in soup.find_all("input") if i.get("type") not in ("hidden", "submit", "button")]
+    unlabeled_inputs = sum(
+        1 for inp in inputs if not (inp.get("aria-label") or inp.get("aria-labelledby") or inp.get("id"))
+    )
+
+    evidence.extend([
+        {"check": "html_lang_attribute", "measured_value": has_lang, "threshold": "True", "passed": has_lang},
+        {"check": "semantic_main_landmark", "measured_value": has_main, "threshold": "True", "passed": has_main},
+        {"check": "responsive_viewport_meta", "measured_value": has_viewport, "threshold": "True", "passed": has_viewport},
+        {"check": "images_have_alt", "measured_value": f"{len(imgs) - missing_alt}/{len(imgs)}", "threshold": "0 missing", "passed": missing_alt == 0},
+        {"check": "inputs_labeled", "measured_value": f"{len(inputs) - unlabeled_inputs}/{len(inputs)}", "threshold": "0 unlabeled", "passed": unlabeled_inputs == 0},
+    ])
+
+    if not has_lang:
+        recommendations.append("Add a lang attribute to <html> (e.g., <html lang='en'>) for screen readers.")
+    if not has_main:
+        recommendations.append("Wrap primary page content in a <main> landmark.")
+    if not has_viewport:
+        recommendations.append("Add <meta name='viewport' content='width=device-width, initial-scale=1'> for mobile responsiveness.")
+    if missing_alt:
+        recommendations.append(f"Add alt attributes to {missing_alt} <img> element(s).")
+    if unlabeled_inputs:
+        recommendations.append(f"Add id/label or aria-label to {unlabeled_inputs} <input> element(s).")
+
+    # Anti-slop heuristics on class names
+    all_classes = " ".join(" ".join(el.get("class", [])) for el in soup.find_all(True))
+    gradient_hits = all_classes.count("bg-gradient-")
+    blur_hits = all_classes.count("backdrop-blur")
+    bubbly_hits = all_classes.count("rounded-3xl") + all_classes.count("rounded-2xl")
+
+    if gradient_hits >= 4:
+        anti_patterns.append({"pattern": "excessive_gradients", "detail": f"Detected {gradient_hits} gradient utility classes."})
+    if blur_hits >= 3:
+        anti_patterns.append({"pattern": "unnecessary_glassmorphism", "detail": f"Detected {blur_hits} backdrop-blur utility classes."})
+    if bubbly_hits >= 6:
+        anti_patterns.append({"pattern": "excessive_rounded_cards", "detail": f"Detected {bubbly_hits} oversized rounded-2xl/3xl classes."})
+
+    passed_count = sum(1 for e in evidence if e["passed"])
+    base_score = round((passed_count / len(evidence)) * 100.0, 1)
+    overall_score = max(0.0, round(base_score - 8.0 * len(anti_patterns), 1))
+
+    return {
+        "source": source_label,
+        "overall_score": overall_score,
+        "anti_patterns_detected": anti_patterns,
+        "evidence": evidence,
+        "recommendations": recommendations,
+    }

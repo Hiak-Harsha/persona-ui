@@ -88,3 +88,21 @@ class PreferenceResponse(BaseModel):
     evidence: list[Any]
     bt_score: float
     last_updated: datetime
+
+
+class ProfileImportPreference(BaseModel):
+    dimension: str = Field(pattern="^(visual|ux|project_context)$")
+    preference_key: str
+    selected_value: Any
+    strength: float = Field(default=0.8, ge=0.0, le=1.0)
+    confidence: float = Field(default=0.85, ge=0.0, le=1.0)
+    category: str = "explicit"
+    explanation: str = ""
+
+
+class ProfileImportRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(min_length=2, max_length=120)
+    scope_level: str = "category"
+    project_category: Optional[str] = None
+    preferences: list[ProfileImportPreference] = Field(default_factory=list)

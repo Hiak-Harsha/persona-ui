@@ -6,7 +6,13 @@ from app.core.deps import get_current_user, record_audit
 from app.engines.profile_manager import ensure_default_profile, snapshot_profile_version
 from app.models.preference import DesignProfile, Preference, ProfileVersion
 from app.models.user import User
-from app.schemas.preference import PreferenceResponse, ProfileCreateRequest, ProfileResponse, ProfileUpdateRequest
+from app.schemas.preference import (
+    PreferenceResponse,
+    ProfileCreateRequest,
+    ProfileImportRequest,
+    ProfileResponse,
+    ProfileUpdateRequest,
+)
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
@@ -168,6 +174,50 @@ def export_profile(profile_id: str, current_user: User = Depends(get_current_use
             for p in profile.preferences
         ],
     }
+
+
+@router.post("/import", response_model=ProfileResponse, status_code=status.HTTP_201_CREATED)
+def import_profile(
+    payload: ProfileImportRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    slug = payload.slug
+    if db.query(DesignProfile).filter(DesignProfile.user_id == current_user.id, DesignProfile.slug == slug).first():
+        slug = f"{slug}-imported"
+
+    profile = DesignProfile(
+        user_id=current_user.id,
+        name=payload.name,
+        slug=slug,
+        description="Imported from portable .persona.json profile",
+        scope_level=payload.scope_level,
+        project_category=payload.project_category,
+        is_default=False,
+    )
+    db.add(profile)
+    db.flush()
+
+    for pref in payload.preferences:
+        val = pref.selected_value if isinstance(pref.selected_value, dict) else {"value": pref.selected_value}
+        db.add(
+            Preference(
+                profile_id=profile.id,
+                dimension=pref.dimension,
+                preference_key=pref.preference_key,
+                selected_value=val,
+                strength=pref.strength,
+                confidence=pref.confidence,
+                category=pref.category,
+                source="import",
+                scope=payload.scope_level,
+                confirmation_status="confirmed",
+                explanation=pref.explanation or "Imported from .persona.json",
+            )
+        )
+    db.commit()
+    db.refresh(profile)
+    return profile
 
 
 @router.delete("/{profile_id}", status_code=status.HTTP_200_OK)

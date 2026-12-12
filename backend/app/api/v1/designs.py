@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.ssrf import SSRFError, validate_safe_url
 from app.engines.profile_manager import resolve_effective_preferences
 from app.engines.project_context import generate_project_brief
-from app.engines.quality_engine import evaluate_design_contract
+from app.engines.quality_engine import audit_html_document, evaluate_design_contract
 from app.engines.remix_engine import execute_remix
 from app.engines.ui_generation import generate_design_artifacts
 from app.engines.ux_intelligence import build_ux_specification
@@ -204,3 +207,30 @@ def evaluate_design(
     db.refresh(ev)
 
     return {"evaluation_id": ev.id, **report}
+
+
+class AuditUrlRequest(BaseModel):
+    url: str | None = None
+    html_snapshot: str | None = None
+
+
+@router.post("/audit-url")
+def audit_live_url(
+    payload: AuditUrlRequest,
+    _current_user: User = Depends(get_current_user),
+):
+    """Audit a public URL (with SSRF protection) or an HTML snapshot for WCAG landmarks and AI-slop."""
+    if payload.html_snapshot:
+        return audit_html_document(payload.html_snapshot, payload.url or "html_snapshot")
+    if not payload.url:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Provide either url or html_snapshot.")
+    try:
+        safe_url = validate_safe_url(payload.url)
+        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
+            resp = client.get(safe_url, headers={"User-Agent": "PersonaUI-Auditor/1.0"})
+            resp.raise_for_status()
+            return audit_html_document(resp.text, safe_url)
+    except SSRFError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to fetch URL: {exc}") from exc

@@ -222,16 +222,41 @@ export function PreferenceStudioSection() {
 
   const filteredPrefs = prefs.filter((p) => (dimFilter === "all" ? true : p.dimension === dimFilter));
 
+  async function exportPersonaJson() {
+    try {
+      const me = await apiRequest<{ id: string }>("/profiles/me");
+      const exported = await apiRequest<Record<string, unknown>>(`/profiles/${me.id}/export`);
+      const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "persona.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    }
+  }
+
   return (
     <div className="space-y-8">
-      <header className="border-b border-[var(--pui-border)] pb-4">
-        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
-          03 · VISUAL, UX &amp; ACCESSIBILITY CALIBRATION
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--pui-border)] pb-4 gap-3">
+        <div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+            03 · VISUAL, UX &amp; ACCESSIBILITY CALIBRATION
+          </div>
+          <h1 className="font-display text-4xl mt-1">Preference Studio</h1>
+          <p className="text-xs text-[var(--pui-text-muted)] mt-1">
+            Calibrates 15+ visual, interaction, workflow, loading, motion, and WCAG accessibility dimensions.
+          </p>
         </div>
-        <h1 className="font-display text-4xl mt-1">Preference Studio</h1>
-        <p className="text-xs text-[var(--pui-text-muted)] mt-1">
-          Calibrates 15+ visual, interaction, workflow, loading, motion, and WCAG accessibility dimensions.
-        </p>
+        <button
+          type="button"
+          onClick={exportPersonaJson}
+          className="px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-border)] bg-[var(--pui-surface)] hover:border-[var(--pui-text)] shrink-0"
+        >
+          Export .persona.json
+        </button>
       </header>
 
       {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}

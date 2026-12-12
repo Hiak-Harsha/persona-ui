@@ -28,6 +28,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [userEmail, setUserEmail] = useState("");
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   async function verifySession() {
     const token = getStoredToken();
@@ -57,6 +58,18 @@ export default function HomePage() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
+      } else if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        document.activeElement?.tagName !== "SELECT"
+      ) {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < NAV_ITEMS.length) {
+          setActiveTab(NAV_ITEMS[idx].id);
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -97,26 +110,37 @@ export default function HomePage() {
       >
         <div>
           <div className="px-5 py-5 border-b border-[var(--pui-border)]">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.16em]">
                 <span className="inline-block w-2 h-2 bg-[var(--pui-accent)]" />
                 PERSONA UI
               </div>
-              <button
-                type="button"
-                onClick={() => setCmdOpen(true)}
-                aria-label="Open command palette"
-                className="px-1.5 py-0.5 text-[10px] font-mono border border-[var(--pui-border)] text-[var(--pui-text-muted)] hover:border-[var(--pui-text)]"
-              >
-                ⌘K
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCmdOpen(true)}
+                  aria-label="Open command palette"
+                  className="px-1.5 py-0.5 text-[10px] font-mono border border-[var(--pui-border)] text-[var(--pui-text-muted)] hover:border-[var(--pui-text)]"
+                >
+                  ⌘K
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen((v) => !v)}
+                  aria-expanded={mobileNavOpen}
+                  aria-label="Toggle navigation menu"
+                  className="md:hidden px-2 py-0.5 text-[10px] font-mono border border-[var(--pui-border)] text-[var(--pui-text)]"
+                >
+                  {mobileNavOpen ? "CLOSE" : "MENU"}
+                </button>
+              </div>
             </div>
             <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-1.5 truncate">
               {userEmail}
             </div>
           </div>
 
-          <nav className="divide-y divide-[var(--pui-border)] border-b border-[var(--pui-border)]">
+          <nav className={`${mobileNavOpen ? "block" : "hidden"} md:block divide-y divide-[var(--pui-border)] border-b border-[var(--pui-border)]`}>
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -124,7 +148,10 @@ export default function HomePage() {
                   key={item.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileNavOpen(false);
+                  }}
                   className={`w-full text-left px-5 py-3 text-xs flex items-center gap-3 transition-colors ${
                     active
                       ? "bg-[var(--pui-bg)] text-[var(--pui-text)] font-medium border-l-2 border-l-[var(--pui-accent)]"
