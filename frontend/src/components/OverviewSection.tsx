@@ -48,7 +48,7 @@ export function OverviewSection({ onNavigate }: { onNavigate: (tab: string) => v
         <div className="text-[11px] font-mono px-3 py-1.5 border border-[var(--pui-border)] bg-[var(--pui-surface)]">
           API: {health ? health.status.toUpperCase() : "..."} · OLLAMA:{" "}
           <span className={health?.ollama_available ? "text-[var(--pui-ok)]" : "text-[var(--pui-text-muted)]"}>
-            {health?.ollama_available ? "ONLINE" : "FALLBACK"}
+            {health ? (health.ollama_available ? "ONLINE" : "FALLBACK") : "..."}
           </span>
         </div>
       </header>
