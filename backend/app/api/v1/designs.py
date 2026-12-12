@@ -1,0 +1,206 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.engines.profile_manager import resolve_effective_preferences
+from app.engines.project_context import generate_project_brief
+from app.engines.quality_engine import evaluate_design_contract
+from app.engines.remix_engine import execute_remix
+from app.engines.ui_generation import generate_design_artifacts
+from app.engines.ux_intelligence import build_ux_specification
+from app.models.component_eval import Evaluation
+from app.models.project import DesignSpecification, DesignVersion, Project, RemixOperation
+from app.models.reference import DesignDNA, DesignReference
+from app.models.user import User
+from app.schemas.project import DesignEvaluateRequest, DesignGenerateRequest, DesignRemixRequest
+
+router = APIRouter(prefix="/designs", tags=["designs"])
+
+
+@router.post("/generate", status_code=status.HTTP_201_CREATED)
+def generate_design(
+    payload: DesignGenerateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    project = db.query(Project).filter(Project.id == payload.project_id, Project.user_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    resolved = resolve_effective_preferences(db, current_user.id, project.category, project.project_profile)
+    brief = generate_project_brief(
+        name=project.name,
+        category=project.category,
+        description=project.description,
+        target_users=project.target_users,
+        functional_requirements=project.functional_requirements,
+        data_density_requirement=project.data_density_requirement,
+        accessibility_level=project.accessibility_level,
+        resolved_preferences=resolved,
+    )
+    project.context_brief = brief
+
+    composed_dna = None
+    ref_provenance = []
+    if payload.reference_ids:
+        refs = (
+            db.query(DesignReference)
+            .filter(DesignReference.user_id == current_user.id, DesignReference.id.in_(payload.reference_ids))
+            .all()
+        )
+        dna_map = {r.id: r.dna for r in refs if r.dna is not None}
+        if dna_map:
+            remix_res = execute_remix(dna_map, {}, "")
+            composed_dna = remix_res["composed_dna"]
+            ref_provenance = list(dna_map.keys())
+
+    ux_spec = build_ux_specification(project.category, resolved, brief)
+    artifacts = generate_design_artifacts(
+        project_name=project.name,
+        project_category=project.category,
+        framework=payload.framework,
+        resolved_preferences=resolved,
+        context_brief=brief,
+        ux_spec=ux_spec,
+        composed_dna=composed_dna,
+    )
+
+    latest = (
+        db.query(DesignSpecification)
+        .filter(DesignSpecification.project_id == project.id)
+        .order_by(DesignSpecification.version.desc())
+        .first()
+    )
+    next_version = (latest.version + 1) if latest else 1
+
+    spec = DesignSpecification(
+        project_id=project.id,
+        version=next_version,
+        framework=payload.framework,
+        contract_json=artifacts["contract_json"],
+        tokens_json=artifacts["tokens_json"],
+        css_variables=artifacts["css_variables"],
+        tailwind_config=artifacts["tailwind_config"],
+        ux_spec_json=ux_spec,
+        provenance={"reference_ids": ref_provenance, "hierarchy": resolved["hierarchy"]},
+    )
+    db.add(spec)
+    db.flush()
+
+    db.add(
+        DesignVersion(
+            specification_id=spec.id,
+            version_number=next_version,
+            snapshot=artifacts["contract_json"],
+            change_note=payload.change_note,
+        )
+    )
+    db.commit()
+    db.refresh(spec)
+
+    return {
+        "specification_id": spec.id,
+        "project_id": project.id,
+        "version": spec.version,
+        "framework": spec.framework,
+        "contract": spec.contract_json,
+        "tokens": spec.tokens_json,
+        "css_variables": spec.css_variables,
+        "tailwind_config": spec.tailwind_config,
+        "ux_spec": spec.ux_spec_json,
+    }
+
+
+@router.post("/remix", status_code=status.HTTP_201_CREATED)
+def remix_references(
+    payload: DesignRemixRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    refs = (
+        db.query(DesignReference)
+        .filter(DesignReference.user_id == current_user.id, DesignReference.id.in_(payload.reference_ids))
+        .all()
+    )
+    dna_map: dict[str, DesignDNA] = {r.id: r.dna for r in refs if r.dna is not None}
+    if not dna_map:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No analyzed Design DNA found for the provided reference IDs.",
+        )
+
+    result = execute_remix(dna_map, payload.property_map, payload.instruction)
+
+    op = RemixOperation(
+        user_id=current_user.id,
+        project_id=payload.project_id,
+        source_reference_ids=payload.reference_ids,
+        instruction=payload.instruction,
+        operations_applied=payload.property_map,
+        conflicts_detected=result["conflicts_detected"],
+        resulting_spec=result["composed_dna"],
+    )
+    db.add(op)
+    db.commit()
+    db.refresh(op)
+
+    return {
+        "remix_id": op.id,
+        "composed_dna": result["composed_dna"],
+        "conflicts_detected": result["conflicts_detected"],
+        "provenance": result["provenance"],
+    }
+
+
+@router.post("/evaluate")
+def evaluate_design(
+    payload: DesignEvaluateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    contract = payload.contract_override
+    spec_id = payload.specification_id
+    proj_id = payload.project_id
+
+    if contract is None:
+        if spec_id:
+            spec = (
+                db.query(DesignSpecification)
+                .join(Project, DesignSpecification.project_id == Project.id)
+                .filter(DesignSpecification.id == spec_id, Project.user_id == current_user.id)
+                .first()
+            )
+        elif proj_id:
+            spec = (
+                db.query(DesignSpecification)
+                .join(Project, DesignSpecification.project_id == Project.id)
+                .filter(Project.id == proj_id, Project.user_id == current_user.id)
+                .order_by(DesignSpecification.version.desc())
+                .first()
+            )
+        else:
+            spec = None
+
+        if not spec:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Design specification not found.")
+        contract = spec.contract_json
+        spec_id = spec.id
+        proj_id = spec.project_id
+
+    report = evaluate_design_contract(contract)
+    ev = Evaluation(
+        user_id=current_user.id,
+        project_id=proj_id,
+        specification_id=spec_id,
+        overall_score=report["overall_score"],
+        dimension_scores=report["dimension_scores"],
+        anti_patterns_detected=report["anti_patterns_detected"],
+        evidence=report["evidence"],
+        recommendations=report["recommendations"],
+    )
+    db.add(ev)
+    db.commit()
+    db.refresh(ev)
+
+    return {"evaluation_id": ev.id, **report}

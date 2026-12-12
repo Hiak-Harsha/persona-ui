@@ -1,0 +1,224 @@
+import io
+from PIL import Image
+
+
+def _register_and_auth(client, email: str, username: str) -> dict[str, str]:
+    res = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "username": username, "password": "StrongPassword123!", "full_name": username},
+    )
+    assert res.status_code == 201, res.text
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _make_png_bytes(color=(15, 20, 30)) -> bytes:
+    img = Image.new("RGB", (120, 80), color=color)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_end_to_end_workflow_and_isolation(client):
+    # 1. Register User A and verify default profile creation
+    headers_a = _register_and_auth(client, "alice@example.com", "alice_ui")
+    prof_res = client.get("/api/v1/profiles/me", headers=headers_a)
+    assert prof_res.status_code == 200
+    profile_a_id = prof_res.json()["id"]
+
+    # 2. Upload screenshot reference & extract Design DNA (markers for unobservable motion)
+    png_bytes = _make_png_bytes((12, 16, 24))
+    upload_res = client.post(
+        "/api/v1/references/upload",
+        headers=headers_a,
+        data={"title": "Dark Dev Console", "category": "developer_tool"},
+        files={"file": ("console.png", png_bytes, "image/png")},
+    )
+    assert upload_res.status_code == 201, upload_res.text
+    ref1 = upload_res.json()
+    assert ref1["processing_status"] == "completed"
+    assert ref1["dna"]["color_system"]["theme_mode"] == "dark"
+    assert ref1["dna"]["motion_system"]["intensity"] == "unknown"
+
+    # 3. Create description reference (light editorial) & correct Design DNA
+    ref2_res = client.post(
+        "/api/v1/references",
+        headers=headers_a,
+        json={
+            "title": "Editorial Research Paper",
+            "category": "ai_research",
+            "description_text": "Light spacious editorial serif layout with minimal top bar navigation.",
+        },
+    )
+    assert ref2_res.status_code == 201
+    ref2 = ref2_res.json()
+
+    dna_patch = client.patch(
+        f"/api/v1/references/{ref2['id']}/dna",
+        headers=headers_a,
+        json={"typography_system": {"scale_ratio": 1.35}, "correction_note": "Set editorial scale"},
+    )
+    assert dna_patch.status_code == 200
+    assert dna_patch.json()["typography_system"]["scale_ratio"] == 1.35
+
+    # 4. Pairwise preference training (Bradley-Terry update)
+    next_q = client.get("/api/v1/preferences/training/next", headers=headers_a)
+    assert next_q.status_code == 200
+    q_data = next_q.json()
+
+    cmp_res = client.post(
+        "/api/v1/preferences/training/compare",
+        headers=headers_a,
+        json={
+            "profile_id": profile_a_id,
+            "dimension": q_data["dimension"],
+            "preference_key": q_data["preference_key"],
+            "winner_value": q_data["option_a"]["value"],
+            "loser_value": q_data["option_b"]["value"],
+        },
+    )
+    assert cmp_res.status_code == 200
+    assert cmp_res.json()["observation_count"] == 1
+    assert cmp_res.json()["bt_score"] > 1.0
+
+    # 5. Create project & verify Project Override does NOT mutate Global Profile
+    proj_res = client.post(
+        "/api/v1/projects",
+        headers=headers_a,
+        json={
+            "name": "Portfolio Site",
+            "category": "portfolio",
+            "description": "Personal visual showcase",
+            "data_density_requirement": "spacious",
+        },
+    )
+    assert proj_res.status_code == 201
+    proj_id = proj_res.json()["id"]
+
+    override_res = client.put(
+        f"/api/v1/projects/{proj_id}/overrides",
+        headers=headers_a,
+        json={"project_overrides": {"theme_mode": "light"}, "component_overrides": {"card": {"radius": "12px"}}},
+    )
+    assert override_res.status_code == 200
+    assert override_res.json()["global_profile_modified"] is False
+
+    # 6. Generate Personal Design Contract & retrieve via REST API
+    gen_res = client.post(
+        "/api/v1/designs/generate",
+        headers=headers_a,
+        json={"project_id": proj_id, "framework": "nextjs", "reference_ids": [ref1["id"]]},
+    )
+    assert gen_res.status_code == 201, gen_res.text
+    assert "tokens" in gen_res.json()
+    assert "--pui-bg:" in gen_res.json()["css_variables"]
+
+    tokens_res = client.get(f"/api/v1/projects/{proj_id}/tokens", headers=headers_a)
+    assert tokens_res.status_code == 200
+
+    # 7. Remix incompatible references & detect conflict warning
+    remix_res = client.post(
+        "/api/v1/designs/remix",
+        headers=headers_a,
+        json={
+            "project_id": proj_id,
+            "reference_ids": [ref1["id"], ref2["id"]],
+            "property_map": {"layout": ref1["id"], "typography": ref2["id"]},
+            "instruction": "Make it compact",
+        },
+    )
+    assert remix_res.status_code == 201
+    conflicts = remix_res.json()["conflicts_detected"]
+    assert any(c["code"] == "DENSITY_TYPOGRAPHY_MISMATCH" for c in conflicts)
+
+    # 8. Evaluate generated design contract
+    eval_res = client.post("/api/v1/designs/evaluate", headers=headers_a, json={"project_id": proj_id})
+    assert eval_res.status_code == 200
+    assert eval_res.json()["overall_score"] > 0
+    assert len(eval_res.json()["evidence"]) >= 4
+
+    # 9. External AI Agent authentication via X-API-Key
+    key_res = client.post("/api/v1/auth/api-keys", headers=headers_a, json={"name": "MCP Agent"})
+    assert key_res.status_code == 201
+    raw_key = key_res.json()["raw_key"]
+
+    agent_design = client.get(f"/api/v1/projects/{proj_id}/design", headers={"X-API-Key": raw_key})
+    assert agent_design.status_code == 200
+    assert agent_design.json()["contract"]["project"]["name"] == "Portfolio Site"
+
+    # 10. Multi-user isolation: User B cannot access User A's project or profile
+    headers_b = _register_and_auth(client, "bob@example.com", "bob_ui")
+    forbidden_proj = client.get(f"/api/v1/projects/{proj_id}", headers=headers_b)
+    assert forbidden_proj.status_code == 404
+    forbidden_prof = client.get(f"/api/v1/profiles/{profile_a_id}", headers=headers_b)
+    assert forbidden_prof.status_code == 404
+
+    # 11. SSRF Protection: internal/localhost URLs are rejected
+    ssrf_res = client.post(
+        "/api/v1/references/url",
+        headers=headers_a,
+        json={"title": "Internal Probe", "source_url": "http://127.0.0.1:8000/api/v1/system/health"},
+    )
+    assert ssrf_res.status_code == 400
+
+    # 12. Deleting a profile handles dependent preferences cleanly
+    clone_res = client.post(
+        f"/api/v1/profiles/{profile_a_id}/clone?new_slug=temp-clone&new_name=Temp%20Clone",
+        headers=headers_a,
+    )
+    assert clone_res.status_code == 201
+    clone_id = clone_res.json()["id"]
+    del_res = client.delete(f"/api/v1/profiles/{clone_id}", headers=headers_a)
+    assert del_res.status_code == 200
+
+
+def test_feedback_promotion_components_and_quality_checks(client):
+    headers = _register_and_auth(client, "carol@example.com", "carol_ux")
+
+    # 1. Repeated feedback across 2 submissions triggers promotion suggestion
+    fb1 = client.post(
+        "/api/v1/preferences/feedback",
+        headers=headers,
+        json={"preference_key": "editing_pattern", "new_value": "inline_editing", "reason": "Faster workflow"},
+    )
+    assert fb1.status_code == 200
+    assert fb1.json()["suggest_global_promotion"] is False
+
+    fb2 = client.post(
+        "/api/v1/preferences/feedback",
+        headers=headers,
+        json={"preference_key": "editing_pattern", "new_value": "inline_editing", "reason": "Prefer inline again"},
+    )
+    assert fb2.status_code == 200
+    assert fb2.json()["suggest_global_promotion"] is True
+
+    # 2. Component registry creation & retrieval
+    comp_res = client.post(
+        "/api/v1/components",
+        headers=headers,
+        json={"name": "CommandBar", "component_type": "command_palette", "framework": "react"},
+    )
+    assert comp_res.status_code == 201
+    assert "export function Commandbar" in comp_res.json()["code_artifact"]
+
+    # 3. Quality engine detects low WCAG contrast and excessive border-radius anti-pattern
+    eval_bad = client.post(
+        "/api/v1/designs/evaluate",
+        headers=headers,
+        json={
+            "contract_override": {
+                "tokens": {
+                    "colors": {"bg": "#111111", "text_primary": "#222222"},
+                    "typography": {"scale_ratio": 1.2},
+                    "spacing": {"unit_px": 4},
+                    "radius": {"md": "24px"},
+                },
+                "ux_specification": {"state_requirements": {"empty_state": "x", "loading_state": "y", "error_state": "z"}},
+            }
+        },
+    )
+    assert eval_bad.status_code == 200
+    data = eval_bad.json()
+    assert any(p["pattern"] == "excessive_rounded_corners" for p in data["anti_patterns_detected"])
+    assert any(not e["passed"] for e in data["evidence"] if e["check"] == "wcag_text_contrast")
+

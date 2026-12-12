@@ -1,0 +1,121 @@
+from typing import Any
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    cleaned = hex_color.lstrip("#")
+    if len(cleaned) != 6:
+        return (128, 128, 128)
+    return tuple(int(cleaned[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+def _linear_channel(c: int) -> float:
+    s = c / 255.0
+    return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+
+def wcag_contrast_ratio(hex1: str, hex2: str) -> float:
+    r1, g1, b1 = _hex_to_rgb(hex1)
+    r2, g2, b2 = _hex_to_rgb(hex2)
+    l1 = 0.2126 * _linear_channel(r1) + 0.7152 * _linear_channel(g1) + 0.0722 * _linear_channel(b1)
+    l2 = 0.2126 * _linear_channel(r2) + 0.7152 * _linear_channel(g2) + 0.0722 * _linear_channel(b2)
+    lighter, darker = max(l1, l2), min(l1, l2)
+    return round((lighter + 0.05) / (darker + 0.05), 2)
+
+
+def evaluate_design_contract(contract: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate a Personal Design Contract with measurable evidence and anti-slop detection."""
+    tokens = contract.get("tokens", {})
+    colors = tokens.get("colors", {})
+    typography = tokens.get("typography", {})
+    spacing = tokens.get("spacing", {})
+    radius = tokens.get("radius", {})
+    ux = contract.get("ux_specification", {})
+
+    evidence: list[dict[str, Any]] = []
+    anti_patterns: list[dict[str, str]] = []
+    recommendations: list[str] = []
+
+    # 1. Color contrast check (WCAG)
+    bg = colors.get("bg", "#0b0e14")
+    fg = colors.get("text_primary", "#f1f5f9")
+    contrast = wcag_contrast_ratio(bg, fg)
+    contrast_score = 100.0 if contrast >= 7.0 else 85.0 if contrast >= 4.5 else 45.0
+    evidence.append(
+        {
+            "check": "wcag_text_contrast",
+            "measured_value": f"{contrast}:1",
+            "threshold": ">= 4.5:1 (AA)",
+            "passed": contrast >= 4.5,
+        }
+    )
+    if contrast < 4.5:
+        recommendations.append(f"Increase text contrast between {fg} and {bg} (currently {contrast}:1, need >= 4.5:1).")
+
+    # 2. Anti-slop: excessive border radius
+    md_radius_str = str(radius.get("md", "6px")).replace("px", "")
+    try:
+        md_radius = int(md_radius_str)
+    except ValueError:
+        md_radius = 6
+    if md_radius > 16:
+        anti_patterns.append(
+            {
+                "pattern": "excessive_rounded_corners",
+                "detail": f"Base border-radius {md_radius}px exceeds 16px threshold, risking generic bubbly card aesthetics.",
+            }
+        )
+        recommendations.append("Reduce base border-radius to 4px-10px for sharper visual hierarchy.")
+
+    # 3. Typography hierarchy
+    scale_ratio = float(typography.get("scale_ratio", 1.2))
+    typo_score = 92.0 if 1.12 <= scale_ratio <= 1.35 else 68.0
+    evidence.append(
+        {
+            "check": "typography_scale_ratio",
+            "measured_value": scale_ratio,
+            "threshold": "1.12 - 1.35",
+            "passed": 1.12 <= scale_ratio <= 1.35,
+        }
+    )
+
+    # 4. Spacing consistency
+    unit_px = int(spacing.get("unit_px", 4))
+    spacing_score = 95.0 if unit_px in (4, 8) else 72.0
+    evidence.append(
+        {
+            "check": "spacing_base_grid",
+            "measured_value": f"{unit_px}px",
+            "threshold": "4px or 8px grid",
+            "passed": unit_px in (4, 8),
+        }
+    )
+
+    # 5. UX & Interaction completeness
+    states = ux.get("state_requirements", {})
+    has_states = all(k in states for k in ("empty_state", "loading_state", "error_state"))
+    ux_score = 94.0 if has_states else 60.0
+    evidence.append(
+        {
+            "check": "ux_state_completeness",
+            "measured_value": list(states.keys()),
+            "threshold": "empty_state, loading_state, error_state",
+            "passed": has_states,
+        }
+    )
+
+    dimension_scores = {
+        "color_contrast": contrast_score,
+        "typography_hierarchy": typo_score,
+        "spacing_consistency": spacing_score,
+        "ux_completeness": ux_score,
+        "anti_slop_cleanliness": 100.0 if not anti_patterns else max(50.0, 100.0 - 20.0 * len(anti_patterns)),
+    }
+    overall_score = round(sum(dimension_scores.values()) / len(dimension_scores), 1)
+
+    return {
+        "overall_score": overall_score,
+        "dimension_scores": dimension_scores,
+        "anti_patterns_detected": anti_patterns,
+        "evidence": evidence,
+        "recommendations": recommendations,
+    }

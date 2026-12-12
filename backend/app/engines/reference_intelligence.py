@@ -1,0 +1,154 @@
+import io
+import re
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup
+from PIL import Image
+
+from app.core.ai_provider import get_ai_client
+from app.core.ssrf import validate_safe_url
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def _relative_luminance(rgb: tuple[int, int, int]) -> float:
+    r, g, b = [c / 255.0 for c in rgb]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def analyze_image_bytes(data: bytes) -> dict[str, Any]:
+    """Extract real visual characteristics from an uploaded screenshot using Pillow."""
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    width, height = img.size
+
+    # Downscale for fast palette quantization
+    thumb = img.copy()
+    thumb.thumbnail((160, 160))
+    quantized = thumb.quantize(colors=6, method=Image.Quantize.MEDIANCUT)
+    palette = quantized.getpalette() or []
+    color_counts = quantized.getcolors() or []
+    color_counts.sort(reverse=True, key=lambda x: x[0])
+
+    extracted_colors: list[dict[str, Any]] = []
+    total_pixels = sum(c[0] for c in color_counts) or 1
+    for count, idx in color_counts[:6]:
+        base = idx * 3
+        if base + 2 < len(palette):
+            rgb = (palette[base], palette[base + 1], palette[base + 2])
+            extracted_colors.append(
+                {
+                    "hex": _rgb_to_hex(rgb),
+                    "luminance": round(_relative_luminance(rgb), 3),
+                    "coverage": round(count / total_pixels, 3),
+                }
+            )
+
+    bg_lum = extracted_colors[0]["luminance"] if extracted_colors else 0.5
+    theme_mode = "dark" if bg_lum < 0.42 else "light"
+
+    # Estimate visual density from color distribution diversity
+    unique_dominant = sum(1 for c in extracted_colors if c["coverage"] > 0.08)
+    density = "compact" if unique_dominant >= 4 else "balanced" if unique_dominant >= 2 else "spacious"
+
+    return {
+        "width": width,
+        "height": height,
+        "aspect_ratio": round(width / max(height, 1), 2),
+        "theme_mode": theme_mode,
+        "palette": extracted_colors,
+        "background_hex": extracted_colors[0]["hex"] if extracted_colors else "#111317",
+        "accent_hex": extracted_colors[1]["hex"] if len(extracted_colors) > 1 else "#3b82f6",
+        "estimated_density": density,
+        "source_method": "pillow_pixel_analysis",
+    }
+
+
+def analyze_public_url(url: str) -> dict[str, Any]:
+    """Safely fetch a public URL (with SSRF protection) and extract observable DOM/CSS metadata."""
+    safe_url = validate_safe_url(url)
+    headers = {"User-Agent": "PersonaUI-ReferenceInspector/1.0 (+respects-robots)"}
+    with httpx.Client(timeout=10.0, follow_redirects=False) as client:
+        resp = client.get(safe_url, headers=headers)
+        resp.raise_for_status()
+        html = resp.text[:300_000]
+
+    soup = BeautifulSoup(html, "html.parser")
+    title = soup.title.string.strip() if soup.title and soup.title.string else ""
+    meta_desc = ""
+    desc_tag = soup.find("meta", attrs={"name": "description"})
+    if desc_tag and desc_tag.get("content"):
+        meta_desc = str(desc_tag["content"]).strip()
+
+    # Extract observable CSS font families and custom properties from inline styles
+    style_text = "\n".join(tag.get_text() for tag in soup.find_all("style"))
+    fonts = re.findall(r"font-family\s*:\s*([^;}{]+)", style_text, flags=re.IGNORECASE)
+    hex_colors = list(dict.fromkeys(re.findall(r"#[0-9a-fA-F]{6}\b", style_text)))[:8]
+
+    has_nav = bool(soup.find("nav"))
+    has_aside = bool(soup.find("aside"))
+    nav_pattern = "sidebar" if has_aside else "top_bar" if has_nav else "minimal"
+
+    return {
+        "url": safe_url,
+        "page_title": title,
+        "meta_description": meta_desc,
+        "fonts_detected": [f.strip() for f in fonts[:4]],
+        "colors_detected": hex_colors,
+        "navigation_pattern": nav_pattern,
+        "source_method": "dom_css_inspection",
+    }
+
+
+def analyze_text_description(description: str) -> dict[str, Any]:
+    """Analyze a user-provided design description using AI provider with deterministic fallback."""
+    lower = description.lower()
+    theme_mode = "dark" if any(k in lower for k in ["dark", "noir", "charcoal", "obsidian"]) else "light"
+    density = (
+        "compact"
+        if any(k in lower for k in ["dense", "compact", "data-rich", "terminal", "ide"])
+        else "spacious"
+        if any(k in lower for k in ["spacious", "editorial", "airy", "minimal"])
+        else "balanced"
+    )
+    nav = (
+        "sidebar"
+        if "sidebar" in lower
+        else "command_palette"
+        if "command" in lower
+        else "top_bar"
+    )
+    typography = (
+        "editorial_serif"
+        if any(k in lower for k in ["serif", "editorial", "magazine"])
+        else "technical_mono"
+        if any(k in lower for k in ["mono", "terminal", "developer"])
+        else "geometric_sans"
+    )
+
+    fallback = {
+        "theme_mode": theme_mode,
+        "estimated_density": density,
+        "navigation_pattern": nav,
+        "typography_style": typography,
+        "keywords": [w for w in ["dark", "light", "compact", "spacious", "sidebar", "editorial", "minimal"] if w in lower],
+        "source_method": "deterministic_nlp_parser",
+    }
+
+    ai = get_ai_client()
+    res = ai.generate_structured(
+        prompt=(
+            "Extract structured UI design attributes from this description as JSON with keys: "
+            "theme_mode (dark|light), estimated_density (compact|balanced|spacious), "
+            "navigation_pattern (sidebar|top_bar|command_palette|minimal), "
+            "typography_style (geometric_sans|editorial_serif|technical_mono).\n"
+            f"Description: {description}"
+        ),
+        fallback_payload=fallback,
+    )
+    parsed = res.parsed_json or fallback
+    parsed["ai_provider"] = res.provider
+    parsed["ai_model"] = res.model
+    return parsed

@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  --pui-bg: #0b0e14;
+  --pui-surface: #12161f;
+  --pui-surface-elevated: #181d29;
+  --pui-border: #232a38;
+  --pui-text: #f1f5f9;
+  --pui-text-muted: #94a3b8;
+  --pui-accent: #38bdf8;
+  --pui-accent-fg: #082f49;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--pui-bg);
+  color: var(--pui-text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre, .font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
