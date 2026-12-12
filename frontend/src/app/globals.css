@@ -1,14 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --pui-bg: #0b0e14;
-  --pui-surface: #12161f;
-  --pui-surface-elevated: #181d29;
-  --pui-border: #232a38;
-  --pui-text: #f1f5f9;
-  --pui-text-muted: #94a3b8;
-  --pui-accent: #38bdf8;
-  --pui-accent-fg: #082f49;
+  --pui-bg: #f6f5f1;
+  --pui-surface: #ffffff;
+  --pui-surface-muted: #eeece6;
+  --pui-border: #dcd9d0;
+  --pui-border-strong: #b8b4a8;
+  --pui-text: #141413;
+  --pui-text-muted: #5f5d57;
+  --pui-accent: #d9480f;
+  --pui-accent-fg: #ffffff;
+  --pui-ok: #1b6e42;
+  --pui-warn: #b45309;
+  --pui-danger: #b91c1c;
 }
 
 * {
@@ -18,10 +22,14 @@
 body {
   background-color: var(--pui-bg);
   color: var(--pui-text);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
 code, pre, .font-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }

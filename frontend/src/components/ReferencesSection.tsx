@@ -12,9 +12,26 @@ interface ReferenceItem {
   notes: string;
   dna?: {
     overall_confidence: number;
-    color_system: Record<string, unknown>;
-    typography_system: Record<string, unknown>;
-    layout_system: Record<string, unknown>;
+    color_system: {
+      theme_mode?: string;
+      background?: string;
+      surface?: string;
+      text_primary?: string;
+      accent?: string;
+      palette?: Array<{ hex: string; coverage: number }>;
+    };
+    typography_system: {
+      style?: string;
+      heading_font?: string;
+      body_font?: string;
+      scale_ratio?: number;
+    };
+    layout_system: {
+      density?: string;
+      navigation_pattern?: string;
+      max_content_width?: string;
+    };
+    motion_system: { intensity?: string };
     observable_confidence: Record<string, number>;
   } | null;
 }
@@ -22,6 +39,7 @@ interface ReferenceItem {
 export function ReferencesSection() {
   const [refs, setRefs] = useState<ReferenceItem[]>([]);
   const [selected, setSelected] = useState<ReferenceItem | null>(null);
+  const [showRawJson, setShowRawJson] = useState(false);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("developer_tool");
   const [description, setDescription] = useState("");
@@ -33,7 +51,9 @@ export function ReferencesSection() {
     try {
       const data = await apiRequest<ReferenceItem[]>("/references");
       setRefs(data);
-      if (data.length > 0 && !selected) setSelected(data[0]);
+      if (data.length > 0) {
+        setSelected((prev) => (prev ? data.find((d) => d.id === prev.id) || data[0] : data[0]));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load references");
     }
@@ -101,138 +121,229 @@ export function ReferencesSection() {
     }
   }
 
+  const dna = selected?.dna;
+
   return (
-    <div className="space-y-5">
-      <div className="border-b border-[var(--pui-border)] pb-3">
-        <h2 className="text-lg font-semibold">Reference Library & Design DNA Explorer</h2>
-        <p className="text-sm text-[var(--pui-text-muted)]">
-          Upload screenshots or describe interfaces to extract inspectable, editable Design DNA.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <header className="border-b border-[var(--pui-border)] pb-4">
+        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+          02 · REFERENCE INTELLIGENCE
+        </div>
+        <h1 className="font-display text-4xl mt-1">Reference Library &amp; Design DNA</h1>
+      </header>
 
-      {error && <div className="p-3 border border-red-800 bg-red-950/30 rounded text-xs text-red-300">{error}</div>}
+      {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <form onSubmit={handleAddDescription} className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-3">
-          <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">Add Reference Description</div>
-          <input
-            type="text"
-            required
-            placeholder="Reference title (e.g. Linear Issue View)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
-          />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
-          >
-            <option value="developer_tool">Developer Tool</option>
-            <option value="ai_research">AI Research</option>
-            <option value="portfolio">Portfolio</option>
-            <option value="analytics">Analytics</option>
-            <option value="saas">SaaS</option>
-          </select>
+      <div className="grid md:grid-cols-2 border border-[var(--pui-border)] bg-[var(--pui-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
+        <form onSubmit={handleAddDescription} className="p-5 space-y-3">
+          <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">Describe Reference</div>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              placeholder="Title (e.g. Linear Issue View)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
+            />
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
+            >
+              <option value="developer_tool">Developer Tool</option>
+              <option value="ai_research">AI Research</option>
+              <option value="portfolio">Portfolio</option>
+              <option value="analytics">Analytics</option>
+              <option value="saas">SaaS</option>
+            </select>
+          </div>
           <textarea
             required
             minLength={10}
             rows={2}
-            placeholder="Describe layout, density, typography, navigation (e.g. dark compact sidebar with crisp sans typography)..."
+            placeholder="Describe polarity, density, typography, navigation..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
+            className="w-full px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
           />
           <button
             type="submit"
             disabled={loading}
-            className="px-3 py-1.5 text-xs font-medium bg-[var(--pui-accent)] text-[var(--pui-accent-fg)] rounded"
+            className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px] hover:bg-[var(--pui-accent)]"
           >
-            Extract Design DNA
+            Extract DNA →
           </button>
         </form>
 
-        <form onSubmit={handleUploadScreenshot} className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-3">
-          <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">Upload Screenshot (PNG/JPG/WEBP)</div>
-          <input
-            type="file"
-            accept=".png,.jpg,.jpeg,.webp"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="w-full text-xs text-[var(--pui-text-muted)]"
-          />
-          <p className="text-xs text-[var(--pui-text-muted)]">
-            Extracts dominant palette, luminance polarity, and density. Unobservable motion/UX traits are marked unknown.
-          </p>
-          <button
-            type="submit"
-            disabled={loading || !file}
-            className="px-3 py-1.5 text-xs font-medium border border-[var(--pui-accent)] text-[var(--pui-accent)] rounded disabled:opacity-40"
-          >
-            Upload & Analyze Pixels
-          </button>
+        <form onSubmit={handleUploadScreenshot} className="p-5 space-y-3 flex flex-col justify-between">
+          <div className="space-y-2">
+            <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">Analyze Screenshot</div>
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-[var(--pui-text-muted)]"
+            />
+            <p className="text-xs text-[var(--pui-text-muted)]">
+              Quantizes palette, measures luminance polarity, and marks unobservable motion/interactions as{" "}
+              <code className="text-[11px]">unknown</code>.
+            </p>
+          </div>
+          <div>
+            <button
+              type="submit"
+              disabled={loading || !file}
+              className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-text)] text-[var(--pui-text)] rounded-[2px] hover:bg-[var(--pui-text)] hover:text-[var(--pui-surface)] disabled:opacity-40"
+            >
+              Upload &amp; Analyze Pixels
+            </button>
+          </div>
         </form>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-4">
-        <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded p-3 space-y-2">
-          <div className="text-xs font-mono text-[var(--pui-text-muted)]">REFERENCES ({refs.length})</div>
+      <div className="grid md:grid-cols-12 border border-[var(--pui-border)] bg-[var(--pui-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
+        <div className="md:col-span-4 divide-y divide-[var(--pui-border)]">
+          <div className="px-4 py-2.5 text-[10px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)] bg-[var(--pui-bg)]">
+            Catalog ({refs.length})
+          </div>
           {refs.length === 0 ? (
-            <div className="text-xs text-[var(--pui-text-muted)] py-4">No references yet. Add one above.</div>
+            <div className="p-6 text-xs text-[var(--pui-text-muted)]">No references yet. Add one above.</div>
           ) : (
             refs.map((r) => (
               <button
                 key={r.id}
                 type="button"
                 onClick={() => setSelected(r)}
-                className={`w-full text-left p-2.5 rounded border text-xs ${
+                className={`w-full text-left px-4 py-3 text-xs transition-colors ${
                   selected?.id === r.id
-                    ? "border-[var(--pui-accent)] bg-[var(--pui-surface-elevated)]"
-                    : "border-[var(--pui-border)] bg-[var(--pui-bg)]"
+                    ? "bg-[var(--pui-bg)] border-l-2 border-l-[var(--pui-accent)]"
+                    : "hover:bg-[var(--pui-bg)]/50"
                 }`}
               >
                 <div className="font-medium">{r.title}</div>
-                <div className="text-[var(--pui-text-muted)] font-mono mt-0.5">
-                  {r.source_type} · {r.category} · {r.processing_status}
+                <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-0.5">
+                  {r.source_type} · {r.category}
                 </div>
               </button>
             ))
           )}
         </div>
 
-        <div className="md:col-span-2 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded p-4">
-          {selected?.dna ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+        <div className="md:col-span-8 p-6">
+          {selected && dna ? (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pui-border)] pb-4">
                 <div>
-                  <div className="text-sm font-semibold">{selected.title} — Design DNA</div>
-                  <div className="text-xs font-mono text-[var(--pui-text-muted)]">
-                    Confidence: {selected.dna.overall_confidence}
+                  <h2 className="font-display text-2xl">{selected.title}</h2>
+                  <div className="text-[11px] font-mono text-[var(--pui-text-muted)]">
+                    Overall Confidence: {Math.round(dna.overall_confidence * 100)}% · Motion:{" "}
+                    {dna.motion_system?.intensity || "unknown"}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleUpdateTheme("dark")}
-                    className="px-2 py-1 text-xs border border-[var(--pui-border)] rounded hover:border-[var(--pui-accent)]"
+                    className="px-2.5 py-1 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
                   >
-                    Set Dark
+                    Mark Dark
                   </button>
                   <button
                     type="button"
                     onClick={() => handleUpdateTheme("light")}
-                    className="px-2 py-1 text-xs border border-[var(--pui-border)] rounded hover:border-[var(--pui-accent)]"
+                    className="px-2.5 py-1 text-[11px] font-mono border border-[var(--pui-border)] hover:border-[var(--pui-text)]"
                   >
-                    Set Light
+                    Mark Light
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJson((v) => !v)}
+                    className="px-2.5 py-1 text-[11px] font-mono border border-[var(--pui-border)] text-[var(--pui-accent)]"
+                  >
+                    {showRawJson ? "Visual View" : "Raw JSON"}
                   </button>
                 </div>
               </div>
-              <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded overflow-auto max-h-80">
-                {JSON.stringify(selected.dna, null, 2)}
-              </pre>
+
+              {showRawJson ? (
+                <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-96">
+                  {JSON.stringify(dna, null, 2)}
+                </pre>
+              ) : (
+                <div className="space-y-6">
+                  {/* Live Color Swatch Strip */}
+                  <div>
+                    <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)] mb-2">
+                      Extracted Color System ({dna.color_system?.theme_mode})
+                    </div>
+                    <div className="grid grid-cols-4 border border-[var(--pui-border)] divide-x divide-[var(--pui-border)]">
+                      {[
+                        { label: "Background", hex: dna.color_system?.background || "#111" },
+                        { label: "Surface", hex: dna.color_system?.surface || "#222" },
+                        { label: "Text", hex: dna.color_system?.text_primary || "#eee" },
+                        { label: "Accent", hex: dna.color_system?.accent || "#38bdf8" },
+                      ].map((swatch) => (
+                        <div key={swatch.label} className="p-3 bg-[var(--pui-bg)]">
+                          <div
+                            className="h-8 w-full border border-[var(--pui-border)]"
+                            style={{ backgroundColor: swatch.hex }}
+                          />
+                          <div className="text-[11px] font-medium mt-2">{swatch.label}</div>
+                          <div className="text-[10px] font-mono text-[var(--pui-text-muted)]">{swatch.hex}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Typography & Layout Specimen */}
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-bg)]">
+                      <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)]">Typography</div>
+                      <div className="text-lg font-medium mt-1">{dna.typography_system?.style}</div>
+                      <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-1">
+                        Scale {dna.typography_system?.scale_ratio} · {dna.typography_system?.heading_font}
+                      </div>
+                    </div>
+                    <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-bg)]">
+                      <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)]">Layout &amp; Nav</div>
+                      <div className="text-lg font-medium mt-1">
+                        {dna.layout_system?.density} · {dna.layout_system?.navigation_pattern}
+                      </div>
+                      <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-1">
+                        Max width {dna.layout_system?.max_content_width}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Observability Confidence Bars */}
+                  <div>
+                    <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)] mb-2">
+                      Observability Confidence Breakdown
+                    </div>
+                    <div className="space-y-2">
+                      {Object.entries(dna.observable_confidence || {}).map(([key, score]) => (
+                        <div key={key} className="flex items-center gap-3 text-xs">
+                          <span className="w-36 font-mono text-[11px] text-[var(--pui-text-muted)]">{key}</span>
+                          <div className="flex-1 h-2 bg-[var(--pui-surface-muted)]">
+                            <div
+                              className="h-full bg-[var(--pui-accent)]"
+                              style={{ width: `${Math.round(Number(score) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="w-10 text-right font-mono text-[11px]">
+                            {Math.round(Number(score) * 100)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="text-xs text-[var(--pui-text-muted)] py-8 text-center">
-              Select a reference to inspect its extracted Design DNA.
+            <div className="text-xs text-[var(--pui-text-muted)] py-12 text-center">
+              Select a reference from the catalog to inspect its Design DNA.
             </div>
           )}
         </div>

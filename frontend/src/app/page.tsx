@@ -11,12 +11,12 @@ import { RemixAndQualitySection } from "@/components/RemixAndQualitySection";
 import { apiRequest, getStoredToken, setStoredToken } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { id: "overview", label: "Overview" },
-  { id: "references", label: "Reference Library & DNA" },
-  { id: "preferences", label: "Preference Studio" },
-  { id: "projects", label: "Projects & Contracts" },
-  { id: "remix", label: "Remix & Quality Audit" },
-  { id: "integrations", label: "Integrations & Privacy" },
+  { id: "overview", num: "01", label: "Overview" },
+  { id: "references", num: "02", label: "Reference DNA" },
+  { id: "preferences", num: "03", label: "Preference Studio" },
+  { id: "projects", num: "04", label: "Projects & Contracts" },
+  { id: "remix", num: "05", label: "Remix & Audit" },
+  { id: "integrations", num: "06", label: "Integrations" },
 ];
 
 export default function HomePage() {
@@ -51,7 +51,7 @@ export default function HomePage() {
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center text-xs font-mono text-[var(--pui-text-muted)]">
-        Initializing PERSONA UI workspace...
+        LOADING PERSONA UI WORKSPACE...
       </div>
     );
   }
@@ -62,45 +62,57 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[var(--pui-bg)]">
-      <aside className="w-full md:w-60 border-b md:border-b-0 md:border-r border-[var(--pui-border)] bg-[var(--pui-surface)] p-4 flex flex-col justify-between shrink-0">
+      <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-[var(--pui-border)] bg-[var(--pui-surface)] flex flex-col justify-between shrink-0">
         <div>
-          <div className="pb-4 mb-4 border-b border-[var(--pui-border)]">
-            <div className="text-xs font-mono uppercase tracking-widest text-[var(--pui-accent)]">
+          <div className="px-5 py-5 border-b border-[var(--pui-border)]">
+            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.16em]">
+              <span className="inline-block w-2 h-2 bg-[var(--pui-accent)]" />
               PERSONA UI
             </div>
-            <div className="text-xs text-[var(--pui-text-muted)] mt-1 truncate">{userEmail}</div>
+            <div className="text-[11px] font-mono text-[var(--pui-text-muted)] mt-1.5 truncate">
+              {userEmail}
+            </div>
           </div>
-          <nav className="space-y-1">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full text-left px-3 py-2 text-xs rounded transition-colors ${
-                  activeTab === item.id
-                    ? "bg-[var(--pui-surface-elevated)] text-[var(--pui-accent)] border border-[var(--pui-border)] font-medium"
-                    : "text-[var(--pui-text-muted)] hover:text-[var(--pui-text)]"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+
+          <nav className="divide-y divide-[var(--pui-border)] border-b border-[var(--pui-border)]">
+            {NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full text-left px-5 py-3 text-xs flex items-center gap-3 transition-colors ${
+                    active
+                      ? "bg-[var(--pui-bg)] text-[var(--pui-text)] font-medium border-l-2 border-l-[var(--pui-accent)]"
+                      : "text-[var(--pui-text-muted)] hover:text-[var(--pui-text)] hover:bg-[var(--pui-bg)]/60"
+                  }`}
+                >
+                  <span className={`font-mono text-[10px] ${active ? "text-[var(--pui-accent)]" : ""}`}>
+                    {item.num}
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setStoredToken(null);
-            setAuthed(false);
-          }}
-          className="mt-6 w-full text-left px-3 py-1.5 text-xs text-[var(--pui-text-muted)] hover:text-red-300 border border-[var(--pui-border)] rounded"
-        >
-          Sign Out
-        </button>
+        <div className="p-4 border-t border-[var(--pui-border)]">
+          <button
+            type="button"
+            onClick={() => {
+              setStoredToken(null);
+              setAuthed(false);
+            }}
+            className="w-full text-left px-3 py-2 text-[11px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)] hover:text-[var(--pui-danger)] border border-[var(--pui-border)] rounded-[2px]"
+          >
+            Sign Out
+          </button>
+        </div>
       </aside>
 
-      <main className="flex-1 p-6 max-w-6xl">
+      <main className="flex-1 min-w-0 p-6 lg:p-10 max-w-6xl">
         {activeTab === "overview" && <OverviewSection onNavigate={setActiveTab} />}
         {activeTab === "references" && <ReferencesSection />}
         {activeTab === "preferences" && <PreferenceStudioSection />}

@@ -12,13 +12,19 @@ interface EvalResult {
   recommendations: string[];
 }
 
+interface RemixResult {
+  remix_id: string;
+  conflicts_detected: Array<{ code: string; severity: string; message: string }>;
+  provenance: Record<string, unknown>;
+}
+
 export function RemixAndQualitySection() {
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
   const [refs, setRefs] = useState<Array<{ id: string; title: string }>>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([]);
   const [instruction, setInstruction] = useState("Make it compact and keep high contrast");
-  const [remixResult, setRemixResult] = useState<Record<string, unknown> | null>(null);
+  const [remixResult, setRemixResult] = useState<RemixResult | null>(null);
   const [evalResult, setEvalResult] = useState<EvalResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +46,7 @@ export function RemixAndQualitySection() {
     if (selectedRefIds.length === 0) return;
     setError(null);
     try {
-      const res = await apiRequest<Record<string, unknown>>("/designs/remix", {
+      const res = await apiRequest<RemixResult>("/designs/remix", {
         method: "POST",
         body: JSON.stringify({
           project_id: selectedProjectId || null,
@@ -70,61 +76,73 @@ export function RemixAndQualitySection() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[var(--pui-border)] pb-3">
-        <h2 className="text-lg font-semibold">Remix Studio & Quality Evaluation</h2>
-        <p className="text-sm text-[var(--pui-text-muted)]">
-          Combine Design DNA with conflict detection and run evidence-based WCAG + anti-slop audits.
-        </p>
-      </div>
+      <header className="border-b border-[var(--pui-border)] pb-4">
+        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+          05 · COMPOSITION &amp; ANTI-SLOP AUDIT
+        </div>
+        <h1 className="font-display text-4xl mt-1">Remix &amp; Quality Evaluation</h1>
+      </header>
 
-      {error && <div className="p-3 border border-red-800 bg-red-950/30 rounded text-xs text-red-300">{error}</div>}
+      {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-3">
-          <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">Design DNA Remix</div>
-          <div className="space-y-1">
-            {refs.map((r) => (
-              <label key={r.id} className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={selectedRefIds.includes(r.id)}
-                  onChange={(e) =>
-                    setSelectedRefIds((prev) =>
-                      e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
-                    )
-                  }
-                />
-                <span>{r.title}</span>
-              </label>
-            ))}
+      <div className="grid md:grid-cols-2 border border-[var(--pui-border)] bg-[var(--pui-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
+        <div className="p-6 space-y-4">
+          <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">Design DNA Remix</div>
+          <div className="space-y-1.5">
+            {refs.length === 0 ? (
+              <div className="text-xs text-[var(--pui-text-muted)]">Add references first to remix them.</div>
+            ) : (
+              refs.map((r) => (
+                <label key={r.id} className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={selectedRefIds.includes(r.id)}
+                    onChange={(e) =>
+                      setSelectedRefIds((prev) =>
+                        e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                      )
+                    }
+                  />
+                  <span>{r.title}</span>
+                </label>
+              ))
+            )}
           </div>
           <input
             type="text"
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
-            className="w-full px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
+            className="w-full px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
           />
           <button
             type="button"
             onClick={runRemix}
             disabled={selectedRefIds.length === 0}
-            className="px-3 py-1.5 text-xs font-medium bg-[var(--pui-accent)] text-[var(--pui-accent-fg)] rounded disabled:opacity-40"
+            className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px] disabled:opacity-40"
           >
-            Execute Remix
+            Execute Remix →
           </button>
+
           {remixResult && (
-            <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded overflow-auto max-h-60">
-              {JSON.stringify(remixResult, null, 2)}
-            </pre>
+            <div className="space-y-2 pt-2 border-t border-[var(--pui-border)]">
+              <div className="text-[11px] font-mono">
+                Conflicts Detected: {remixResult.conflicts_detected.length}
+              </div>
+              {remixResult.conflicts_detected.map((c) => (
+                <div key={c.code} className="p-2.5 border border-amber-300 bg-amber-50 text-xs">
+                  <span className="font-mono font-semibold">{c.code}</span>: {c.message}
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-3">
-          <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">Quality & Anti-Slop Audit</div>
+        <div className="p-6 space-y-4">
+          <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">WCAG &amp; Anti-Slop Audit</div>
           <select
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
+            className="w-full px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -136,18 +154,40 @@ export function RemixAndQualitySection() {
             type="button"
             onClick={runEvaluate}
             disabled={!selectedProjectId}
-            className="px-3 py-1.5 text-xs font-medium border border-[var(--pui-accent)] text-[var(--pui-accent)] rounded disabled:opacity-40"
+            className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-text)] text-[var(--pui-text)] rounded-[2px] hover:bg-[var(--pui-text)] hover:text-[var(--pui-surface)] disabled:opacity-40"
           >
             Run Evidence Audit
           </button>
+
           {evalResult && (
-            <div className="space-y-2 text-xs">
-              <div className="font-mono text-sm">
-                Overall Score: <span className="text-[var(--pui-accent)]">{evalResult.overall_score}/100</span>
+            <div className="space-y-4 pt-2 border-t border-[var(--pui-border)]">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-mono text-[var(--pui-text-muted)]">OVERALL SCORE</span>
+                <span className="font-display text-4xl">{evalResult.overall_score}/100</span>
               </div>
-              <pre className="font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded overflow-auto max-h-60">
-                {JSON.stringify(evalResult, null, 2)}
-              </pre>
+
+              <div className="space-y-2">
+                {Object.entries(evalResult.dimension_scores).map(([dim, score]) => (
+                  <div key={dim} className="flex items-center gap-3 text-xs">
+                    <span className="w-36 font-mono text-[11px] text-[var(--pui-text-muted)]">{dim}</span>
+                    <div className="flex-1 h-1.5 bg-[var(--pui-surface-muted)]">
+                      <div className="h-full bg-[var(--pui-ok)]" style={{ width: `${score}%` }} />
+                    </div>
+                    <span className="w-8 text-right font-mono text-[11px]">{score}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                {evalResult.evidence.map((ev) => (
+                  <div key={ev.check} className="flex items-center justify-between text-xs p-2 bg-[var(--pui-bg)] border border-[var(--pui-border)]">
+                    <span className="font-mono text-[11px]">{ev.check}</span>
+                    <span className={`font-mono text-[11px] ${ev.passed ? "text-[var(--pui-ok)]" : "text-[var(--pui-danger)]"}`}>
+                      {ev.passed ? "PASS" : "FAIL"} ({String(ev.measured_value)})
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

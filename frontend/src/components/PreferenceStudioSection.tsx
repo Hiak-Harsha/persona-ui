@@ -27,6 +27,99 @@ interface PreferenceItem {
   explanation: string;
 }
 
+function MiniatureSpecimen({ prefKey, value }: { prefKey: string; value: string }) {
+  if (prefKey === "theme_mode") {
+    const isDark = value === "dark";
+    return (
+      <div
+        className="h-24 p-3 border flex flex-col justify-between"
+        style={{
+          backgroundColor: isDark ? "#121316" : "#FAFAF8",
+          borderColor: isDark ? "#2A2D34" : "#DCD9D0",
+          color: isDark ? "#F3F4F6" : "#141413",
+        }}
+      >
+        <div className="flex items-center justify-between text-[10px] font-mono">
+          <span>WORKSPACE</span>
+          <span style={{ color: isDark ? "#38BDF8" : "#D9480F" }}>ACTIVE</span>
+        </div>
+        <div className="space-y-1.5">
+          <div className="h-2 w-3/4 opacity-80" style={{ backgroundColor: isDark ? "#272A30" : "#E5E2DA" }} />
+          <div className="h-2 w-1/2 opacity-60" style={{ backgroundColor: isDark ? "#272A30" : "#E5E2DA" }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (prefKey === "information_density") {
+    const compact = value === "compact";
+    return (
+      <div className="h-24 p-2.5 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center gap-1">
+        {Array.from({ length: compact ? 5 : 2 }).map((_, idx) => (
+          <div
+            key={idx}
+            className={`w-full border border-[var(--pui-border)] bg-[var(--pui-surface)] ${
+              compact ? "h-3" : "h-7"
+            }`}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (prefKey === "typography_style") {
+    const isSerif = value === "editorial_serif";
+    return (
+      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center">
+        <div className={isSerif ? "font-display text-2xl" : "text-lg font-semibold tracking-tight"}>
+          Design Hierarchy
+        </div>
+        <div className="text-[11px] text-[var(--pui-text-muted)] mt-1">
+          {isSerif ? "Editorial contrast & literary rhythm" : "Precision geometric clarity"}
+        </div>
+      </div>
+    );
+  }
+
+  if (prefKey === "navigation_style") {
+    const isSidebar = value === "sidebar";
+    return (
+      <div className="h-24 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex overflow-hidden">
+        {isSidebar ? (
+          <>
+            <div className="w-12 border-r border-[var(--pui-border)] bg-[var(--pui-surface)] p-1.5 space-y-1">
+              <div className="h-1.5 bg-[var(--pui-accent)]" />
+              <div className="h-1.5 bg-[var(--pui-border)]" />
+              <div className="h-1.5 bg-[var(--pui-border)]" />
+            </div>
+            <div className="flex-1 p-2" />
+          </>
+        ) : (
+          <div className="flex-1 flex flex-col">
+            <div className="h-6 border-b border-[var(--pui-border)] bg-[var(--pui-surface)] px-2 flex items-center justify-between">
+              <div className="h-1.5 w-10 bg-[var(--pui-border)]" />
+              <div className="px-1.5 py-0.5 text-[8px] font-mono border border-[var(--pui-border)]">⌘K</div>
+            </div>
+            <div className="flex-1" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const isSharp = value.includes("4px") || value === "inline_editing";
+  return (
+    <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center">
+      <div
+        className="px-4 py-2 border border-[var(--pui-text)] bg-[var(--pui-surface)] text-xs font-mono"
+        style={{ borderRadius: value.includes("12px") ? "12px" : isSharp ? "2px" : "6px" }}
+      >
+        {value.replace("_", " ")}
+      </div>
+    </div>
+  );
+}
+
 export function PreferenceStudioSection() {
   const [pair, setPair] = useState<TrainingPair | null>(null);
   const [prefs, setPrefs] = useState<PreferenceItem[]>([]);
@@ -74,67 +167,71 @@ export function PreferenceStudioSection() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-[var(--pui-border)] pb-3">
-        <h2 className="text-lg font-semibold">Interactive Preference Studio</h2>
-        <p className="text-sm text-[var(--pui-text-muted)]">
-          Isolate one design dimension at a time. Updates Bradley-Terry ranking and confidence transparently.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <header className="border-b border-[var(--pui-border)] pb-4">
+        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+          03 · BRADLEY-TERRY CALIBRATION
+        </div>
+        <h1 className="font-display text-4xl mt-1">Preference Studio</h1>
+      </header>
 
-      {error && <div className="p-3 border border-red-800 bg-red-950/30 rounded text-xs text-red-300">{error}</div>}
+      {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
 
       {pair && (
-        <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[var(--pui-accent)]">
-              Dimension: {pair.dimension} / {pair.preference_key}
+        <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)]">
+          <div className="px-5 py-3 border-b border-[var(--pui-border)] flex items-center justify-between bg-[var(--pui-bg)]">
+            <span className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">
+              {pair.dimension} / {pair.preference_key}
             </span>
-            <span className="text-xs font-mono text-[var(--pui-text-muted)]">
-              Confidence: {pair.current_confidence}
+            <span className="text-[11px] font-mono text-[var(--pui-text-muted)]">
+              Current Confidence: {Math.round(pair.current_confidence * 100)}%
             </span>
           </div>
-          <div className="text-base font-medium">{pair.prompt}</div>
-          <div className="text-xs text-[var(--pui-text-muted)]">{pair.reason}</div>
 
-          <div className="grid md:grid-cols-2 gap-4">
-            {[
-              { opt: pair.option_a, other: pair.option_b },
-              { opt: pair.option_b, other: pair.option_a },
-            ].map(({ opt, other }) => (
-              <button
-                key={opt.value}
-                type="button"
-                disabled={loading}
-                onClick={() => choose(opt.value, other.value)}
-                className="text-left p-4 border border-[var(--pui-border)] bg-[var(--pui-bg)] rounded hover:border-[var(--pui-accent)] transition-colors"
-              >
-                <div className="font-medium text-sm">{opt.label}</div>
-                <pre className="text-xs font-mono text-[var(--pui-text-muted)] mt-2">
-                  {JSON.stringify(opt.preview)}
-                </pre>
-                <div className="mt-3 text-xs font-mono text-[var(--pui-accent)]">Select Preference →</div>
-              </button>
-            ))}
+          <div className="p-6 space-y-5">
+            <div>
+              <h2 className="text-base font-medium">{pair.prompt}</h2>
+              <p className="text-xs text-[var(--pui-text-muted)] mt-1">{pair.reason}</p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-5">
+              {[
+                { opt: pair.option_a, other: pair.option_b },
+                { opt: pair.option_b, other: pair.option_a },
+              ].map(({ opt, other }) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => choose(opt.value, other.value)}
+                  className="text-left p-4 border border-[var(--pui-border)] hover:border-[var(--pui-text)] transition-colors space-y-3 group"
+                >
+                  <MiniatureSpecimen prefKey={pair.preference_key} value={opt.value} />
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">{opt.label}</span>
+                    <span className="text-[11px] font-mono text-[var(--pui-accent)] opacity-0 group-hover:opacity-100">
+                      SELECT →
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
-      <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded p-4">
-        <div className="text-xs font-mono text-[var(--pui-text-muted)] mb-3">
-          LEARNED PREFERENCES ({prefs.length})
+      <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)]">
+        <div className="px-5 py-3 border-b border-[var(--pui-border)] text-[11px] font-mono uppercase tracking-wider text-[var(--pui-text-muted)]">
+          Learned Preferences Ledger ({prefs.length})
         </div>
         {prefs.length === 0 ? (
-          <div className="text-xs text-[var(--pui-text-muted)] py-4">
-            Complete a comparison above to start building your Personal Design Profile.
+          <div className="p-6 text-xs text-[var(--pui-text-muted)]">
+            Complete a comparison above to record your first preference observation.
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--pui-border)]">
             {prefs.map((p) => (
-              <div
-                key={p.id}
-                className="p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] rounded flex flex-col md:flex-row md:items-center justify-between gap-2"
-              >
+              <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-mono">
                     <span className="text-[var(--pui-accent)]">{p.preference_key}</span> ={" "}
@@ -142,8 +239,10 @@ export function PreferenceStudioSection() {
                   </div>
                   <div className="text-xs text-[var(--pui-text-muted)] mt-0.5">{p.explanation}</div>
                 </div>
-                <div className="text-xs font-mono text-[var(--pui-text-muted)] shrink-0">
-                  Conf {p.confidence} · BT {p.bt_score} · Obs {p.observation_count}
+                <div className="flex items-center gap-4 text-[11px] font-mono text-[var(--pui-text-muted)] shrink-0">
+                  <span>Conf {Math.round(p.confidence * 100)}%</span>
+                  <span>BT {p.bt_score}</span>
+                  <span>Obs {p.observation_count}</span>
                 </div>
               </div>
             ))}

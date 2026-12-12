@@ -55,50 +55,54 @@ export function IntegrationsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[var(--pui-border)] pb-3">
-        <h2 className="text-lg font-semibold">Developer Integrations & Privacy Controls</h2>
-        <p className="text-sm text-[var(--pui-text-muted)]">
-          Connect external AI coding agents via REST API, CLI, or MCP server.
-        </p>
-      </div>
+      <header className="border-b border-[var(--pui-border)] pb-4">
+        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+          06 · AGENT ECOSYSTEM &amp; PRIVACY
+        </div>
+        <h1 className="font-display text-4xl mt-1">Integrations &amp; Governance</h1>
+      </header>
 
-      {error && <div className="p-3 border border-red-800 bg-red-950/30 rounded text-xs text-red-300">{error}</div>}
+      {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
 
-      <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-3">
-        <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">API Keys (X-API-Key)</div>
+      <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-4">
+        <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">API Keys (X-API-Key)</div>
         <form onSubmit={createKey} className="flex gap-2">
           <input
             type="text"
             required
             value={keyName}
             onChange={(e) => setKeyName(e.target.value)}
-            className="flex-1 px-3 py-1.5 text-sm bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded"
+            className="flex-1 px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
           />
           <button
             type="submit"
-            className="px-3 py-1.5 text-xs font-medium bg-[var(--pui-accent)] text-[var(--pui-accent-fg)] rounded"
+            className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px]"
           >
             Generate Key
           </button>
         </form>
         {newRawKey && (
-          <div className="p-3 border border-emerald-700 bg-emerald-950/30 rounded text-xs font-mono">
-            Copy your key now (shown once): <span className="text-emerald-300">{newRawKey}</span>
+          <div className="p-3 border border-emerald-300 bg-emerald-50 text-xs font-mono">
+            Copy once: <span className="font-semibold">{newRawKey}</span>
           </div>
         )}
-        <div className="space-y-1.5">
-          {keys.map((k) => (
-            <div key={k.id} className="text-xs font-mono flex justify-between p-2 bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded">
-              <span>{k.name}</span>
-              <span className="text-[var(--pui-text-muted)]">{k.key_prefix}...</span>
-            </div>
-          ))}
+        <div className="divide-y divide-[var(--pui-border)] border border-[var(--pui-border)]">
+          {keys.length === 0 ? (
+            <div className="p-3 text-xs text-[var(--pui-text-muted)]">No API keys created yet.</div>
+          ) : (
+            keys.map((k) => (
+              <div key={k.id} className="text-xs font-mono flex justify-between p-3 bg-[var(--pui-bg)]">
+                <span>{k.name}</span>
+                <span className="text-[var(--pui-text-muted)]">{k.key_prefix}...</span>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
-      <div className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] rounded space-y-2">
-        <div className="text-xs font-mono uppercase text-[var(--pui-accent)]">Privacy & Learning Consent</div>
-        <label className="flex items-center gap-2 text-sm">
+      <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-2">
+        <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">Privacy &amp; Learning Consent</div>
+        <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={consent} onChange={(e) => toggleConsent(e.target.checked)} />
           <span>Allow implicit behavioral preference learning from project corrections</span>
         </label>
