@@ -13,6 +13,7 @@ from app.engines.reference_intelligence import (
     analyze_public_url,
     analyze_text_description,
 )
+from app.engines.starter_catalog import seed_starter_references
 from app.models.reference import DesignDNA, DesignReference, ReferenceAsset
 from app.models.user import User
 from app.schemas.reference import (
@@ -45,6 +46,12 @@ def list_references(
         ql = q.lower()
         refs = [r for r in refs if ql in r.title.lower() or ql in r.notes.lower() or any(ql in t.lower() for t in (r.tags or []))]
     return refs
+
+
+@router.post("/seed-starters")
+def load_starter_references(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    added = seed_starter_references(db, current_user.id)
+    return {"added": added}
 
 
 @router.post("/upload", response_model=ReferenceResponse, status_code=status.HTTP_201_CREATED)

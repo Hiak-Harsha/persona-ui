@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, record_audit
 from app.core.security import create_access_token, generate_api_key, hash_password, verify_password
 from app.engines.profile_manager import ensure_default_profile
+from app.engines.starter_catalog import seed_starter_references
 from app.models.user import APIKey, User, UserSettings
 from app.schemas.auth import (
     APIKeyCreateRequest,
@@ -39,6 +40,7 @@ def register(payload: UserRegisterRequest, request: Request, db: Session = Depen
     db.refresh(user)
 
     ensure_default_profile(db, user.id)
+    seed_starter_references(db, user.id)
     record_audit(db, user.id, "user.register", "user", user.id, ip_address=request.client.host if request.client else "")
 
     token = create_access_token(user.id)

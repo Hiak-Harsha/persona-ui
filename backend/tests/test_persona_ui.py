@@ -20,11 +20,15 @@ def _make_png_bytes(color=(15, 20, 30)) -> bytes:
 
 
 def test_end_to_end_workflow_and_isolation(client):
-    # 1. Register User A and verify default profile creation
+    # 1. Register User A and verify default profile & curated starter references
     headers_a = _register_and_auth(client, "alice@example.com", "alice_ui")
     prof_res = client.get("/api/v1/profiles/me", headers=headers_a)
     assert prof_res.status_code == 200
     profile_a_id = prof_res.json()["id"]
+
+    starters_res = client.get("/api/v1/references", headers=headers_a)
+    assert starters_res.status_code == 200
+    assert len(starters_res.json()) >= 5
 
     # 2. Upload screenshot reference & extract Design DNA (markers for unobservable motion)
     png_bytes = _make_png_bytes((12, 16, 24))

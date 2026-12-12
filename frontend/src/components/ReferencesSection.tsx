@@ -121,15 +121,38 @@ export function ReferencesSection() {
     }
   }
 
+  async function handleSeedStarters() {
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest("/references/seed-starters", { method: "POST" });
+      await loadRefs();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load curated starters");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const dna = selected?.dna;
 
   return (
     <div className="space-y-6">
-      <header className="border-b border-[var(--pui-border)] pb-4">
-        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
-          02 · REFERENCE INTELLIGENCE
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--pui-border)] pb-4 gap-3">
+        <div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
+            02 · REFERENCE INTELLIGENCE
+          </div>
+          <h1 className="font-display text-4xl mt-1">Reference Library &amp; Design DNA</h1>
         </div>
-        <h1 className="font-display text-4xl mt-1">Reference Library &amp; Design DNA</h1>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={handleSeedStarters}
+          className="px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-border)] bg-[var(--pui-surface)] hover:border-[var(--pui-text)]"
+        >
+          + Load Curated Starters
+        </button>
       </header>
 
       {error && <div className="p-3 border border-red-200 bg-red-50 text-xs text-[var(--pui-danger)]">{error}</div>}
