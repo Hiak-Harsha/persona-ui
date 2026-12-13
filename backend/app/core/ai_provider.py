@@ -1,3 +1,4 @@
+import base64
 import json
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -67,6 +68,49 @@ class AIProviderClient:
             content=json.dumps(payload),
             provider="deterministic",
             model="heuristic-v1",
+            parsed_json=payload,
+            fallback_used=True,
+        )
+
+    def analyze_image(
+        self,
+        image_bytes: bytes,
+        prompt: str,
+        fallback_payload: Optional[dict[str, Any]] = None,
+    ) -> AIResponse:
+        """Analyze an image using a local vision-capable Ollama model, falling back cleanly if unavailable."""
+        if self.settings.AI_PROVIDER == "ollama":
+            try:
+                b64 = base64.b64encode(image_bytes).decode("ascii")
+                with httpx.Client(timeout=25.0) as client:
+                    resp = client.post(
+                        f"{self.settings.OLLAMA_BASE_URL}/api/generate",
+                        json={
+                            "model": self.settings.OLLAMA_VISION_MODEL,
+                            "prompt": prompt,
+                            "images": [b64],
+                            "format": "json",
+                            "stream": False,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        raw_text = resp.json().get("response", "{}")
+                        parsed = json.loads(raw_text)
+                        return AIResponse(
+                            content=raw_text,
+                            provider="ollama_vision",
+                            model=self.settings.OLLAMA_VISION_MODEL,
+                            parsed_json=parsed,
+                            fallback_used=False,
+                        )
+            except Exception:
+                pass
+
+        payload = fallback_payload or {}
+        return AIResponse(
+            content=json.dumps(payload),
+            provider="pillow_deterministic",
+            model="pixel-quantizer-v1",
             parsed_json=payload,
             fallback_used=True,
         )

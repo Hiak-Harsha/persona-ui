@@ -53,6 +53,20 @@ def analyze_image_bytes(data: bytes) -> dict[str, Any]:
     unique_dominant = sum(1 for c in extracted_colors if c["coverage"] > 0.08)
     density = "compact" if unique_dominant >= 4 else "balanced" if unique_dominant >= 2 else "spacious"
 
+    # Optional local Ollama vision enrichment (gracefully falls back to Pillow metrics)
+    ai = get_ai_client()
+    vision_res = ai.analyze_image(
+        data,
+        prompt=(
+            "Inspect this UI screenshot and return JSON with keys: "
+            "estimated_density (compact|balanced|spacious), "
+            "navigation_pattern (sidebar|top_bar|command_palette|minimal), "
+            "typography_style (geometric_sans|editorial_serif|technical_mono)."
+        ),
+        fallback_payload={"estimated_density": density},
+    )
+    vision_data = vision_res.parsed_json or {}
+
     return {
         "width": width,
         "height": height,
@@ -61,8 +75,11 @@ def analyze_image_bytes(data: bytes) -> dict[str, Any]:
         "palette": extracted_colors,
         "background_hex": extracted_colors[0]["hex"] if extracted_colors else "#111317",
         "accent_hex": extracted_colors[1]["hex"] if len(extracted_colors) > 1 else "#3b82f6",
-        "estimated_density": density,
-        "source_method": "pillow_pixel_analysis",
+        "estimated_density": vision_data.get("estimated_density", density),
+        "navigation_pattern": vision_data.get("navigation_pattern", "sidebar"),
+        "typography_style": vision_data.get("typography_style", "geometric_sans"),
+        "vision_provider": vision_res.provider,
+        "source_method": "ollama_vision+pillow" if not vision_res.fallback_used else "pillow_pixel_analysis",
     }
 
 

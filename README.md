@@ -1,10 +1,24 @@
 # PERSONA UI
 
+[![CI](https://github.com/Hiak-Harsha/persona-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiak-Harsha/persona-ui/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
+
 **Personal Design Intelligence, Preference Learning & Universal UI/UX Generation Infrastructure.**
 
 PERSONA UI learns how individual developers and designers want software to look, feel, and behave—separating **Personal Design Preferences** from **Project Context Intelligence**—and outputs portable **Personal Design Contracts**, design tokens, CSS variables, Tailwind configurations, and component contracts for applications and AI coding agents.
 
 > **Core Principle:** *You don't want every application to have the same design. You want every application to feel like it was designed by someone who understands its user's design preferences.*
+
+---
+
+## Why PERSONA UI? (Before vs. After)
+
+| Without PERSONA UI (Generic AI Output) | With PERSONA UI (Personal Design Contract) |
+|---|---|
+| Repeats generic dark-slate/purple-gradient card grids on every prompt | Adapts to project context (`developer_tool` vs. `ai_research` vs. `portfolio`) |
+| Ignores your UX habits (inline editing vs. modals, keyboard shortcuts) | Enforces learned UX & accessibility contracts (`⌘K`, `44px` touch targets, WCAG AA/AAA) |
+| Requires re-explaining your taste in every new repository | Persistent Bradley-Terry profile + 1-command MCP setup (`setup-agent`) |
+| No objective check for contrast or AI design slop | Automated WCAG contrast math + anti-slop audit (`persona-ui audit <url>`) |
 
 ---
 
