@@ -9,7 +9,32 @@ description = "Personal Design Intelligence, Preference Learning & Universal UI/
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
+keywords = [
+  "ui",
+  "ux",
+  "design-systems",
+  "ai-agents",
+  "mcp",
+  "preference-learning",
+  "accessibility",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: User Interfaces",
+]
 dependencies = ["httpx>=0.27.0"]
+
+[project.urls]
+Homepage = "https://github.com/Hiak-Harsha/persona-ui"
+Repository = "https://github.com/Hiak-Harsha/persona-ui"
+Issues = "https://github.com/Hiak-Harsha/persona-ui/issues"
 
 [project.scripts]
 persona-ui = "cli.persona_ui_cli:main"
