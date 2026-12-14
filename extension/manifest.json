@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "PERSONA UI — Reference Capture",
+  "version": "0.2.0",
+  "description": "Capture the active tab as a UI reference and extract its Design DNA into your PERSONA UI library.",
+  "permissions": ["activeTab", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Capture UI to PERSONA UI"
+  }
+}

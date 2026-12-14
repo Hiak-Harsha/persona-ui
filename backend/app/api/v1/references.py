@@ -13,6 +13,7 @@ from app.engines.reference_intelligence import (
     analyze_public_url,
     analyze_text_description,
 )
+from app.engines.semantic_search import semantic_rank_references
 from app.engines.starter_catalog import seed_starter_references
 from app.models.reference import DesignDNA, DesignReference, ReferenceAsset
 from app.models.user import User
@@ -33,6 +34,7 @@ def list_references(
     q: str | None = None,
     category: str | None = None,
     collection: str | None = None,
+    semantic: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -43,8 +45,16 @@ def list_references(
         query = query.filter(DesignReference.collection_name == collection)
     refs = query.order_by(DesignReference.created_at.desc()).all()
     if q:
-        ql = q.lower()
-        refs = [r for r in refs if ql in r.title.lower() or ql in r.notes.lower() or any(ql in t.lower() for t in (r.tags or []))]
+        if semantic:
+            refs = semantic_rank_references(q, refs)
+        else:
+            ql = q.lower()
+            refs = [
+                r for r in refs
+                if ql in r.title.lower()
+                or ql in r.notes.lower()
+                or any(ql in t.lower() for t in (r.tags or []))
+            ]
     return refs
 
 

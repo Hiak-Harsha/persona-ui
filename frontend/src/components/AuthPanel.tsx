@@ -39,6 +39,20 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     }
   }
 
+  async function handleGuestDemo() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ access_token: string }>("/auth/demo-guest", { method: "POST" });
+      setStoredToken(res.access_token);
+      onAuthenticated();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Guest sandbox unavailable");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen grid lg:grid-cols-12 bg-[var(--pui-bg)]">
       {/* Left architectural manifesto */}
@@ -184,6 +198,17 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             >
               {loading ? "Authenticating..." : mode === "register" ? "Initialize Workspace →" : "Enter Workspace →"}
             </button>
+
+            <div className="pt-3 border-t border-[var(--pui-border)]">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleGuestDemo}
+                className="w-full py-2 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-border)] text-[var(--pui-text)] rounded-[2px] hover:border-[var(--pui-accent)] hover:text-[var(--pui-accent)] transition-colors disabled:opacity-50"
+              >
+                Try Isolated Guest Sandbox (No Signup)
+              </button>
+            </div>
           </form>
         </div>
       </div>

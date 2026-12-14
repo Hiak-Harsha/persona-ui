@@ -52,7 +52,10 @@ export function ReferencesSection() {
   async function loadRefs(q = searchQuery, cat = filterCategory) {
     try {
       const params = new URLSearchParams();
-      if (q) params.set("q", q);
+      if (q) {
+        params.set("q", q);
+        params.set("semantic", "true");
+      }
       if (cat) params.set("category", cat);
       const qs = params.toString() ? `?${params.toString()}` : "";
       const data = await apiRequest<ReferenceItem[]>(`/references${qs}`);

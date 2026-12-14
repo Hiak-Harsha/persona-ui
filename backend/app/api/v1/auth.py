@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
@@ -52,6 +53,29 @@ def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
+    token = create_access_token(user.id)
+    return TokenResponse(access_token=token, user_id=user.id, email=user.email, username=user.username)
+
+
+@router.post("/demo-guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def create_guest_sandbox(request: Request, db: Session = Depends(get_db)):
+    """Provision an isolated guest sandbox workspace with curated starter references for instant evaluation."""
+    suffix = uuid.uuid4().hex[:8]
+    user = User(
+        email=f"guest-{suffix}@sandbox.persona-ui.local",
+        username=f"guest_{suffix}",
+        hashed_password=hash_password(uuid.uuid4().hex),
+        full_name="Guest Sandbox",
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserSettings(user_id=user.id))
+    db.commit()
+    db.refresh(user)
+
+    ensure_default_profile(db, user.id)
+    seed_starter_references(db, user.id)
+    record_audit(db, user.id, "user.demo_guest", "user", user.id, ip_address=request.client.host if request.client else "")
     token = create_access_token(user.id)
     return TokenResponse(access_token=token, user_id=user.id, email=user.email, username=user.username)
 

@@ -300,3 +300,18 @@ def test_calculated_project_recommendations(client):
     assert recs2["accessibility_contrast_priority"]["recommended_value"] == "wcag_aaa_high_contrast"
     assert recs2["feedback_and_undo"]["recommended_value"] == "explicit_confirm_modal"
 
+
+def test_semantic_search_and_guest_sandbox(client):
+    # 1. Guest sandbox creates an isolated workspace with starter references
+    guest_res = client.post("/api/v1/auth/demo-guest")
+    assert guest_res.status_code == 201
+    token = guest_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Semantic search ranks editorial/light references for "calm light serif"
+    sem_res = client.get("/api/v1/references?q=calm%20light%20serif&semantic=true", headers=headers)
+    assert sem_res.status_code == 200
+    titles = [r["title"] for r in sem_res.json()]
+    assert len(titles) >= 1
+    assert any("Editorial" in t for t in titles[:2])
+

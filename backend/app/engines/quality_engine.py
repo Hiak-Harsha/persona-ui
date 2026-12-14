@@ -206,3 +206,62 @@ def audit_html_document(html: str, source_label: str = "html") -> dict[str, Any]
         "evidence": evidence,
         "recommendations": recommendations,
     }
+
+
+def audit_with_playwright(url: str) -> dict[str, Any] | None:
+    """Run headless Chromium inspection on a URL to measure real computed layout, overflow, and focusability."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return None
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(url, wait_until="networkidle", timeout=15000)
+            metrics = page.evaluate(
+                """() => {
+                    const docEl = document.documentElement;
+                    const body = document.body;
+                    const hasHorizontalOverflow = docEl.scrollWidth > window.innerWidth;
+                    const interactiveCount = document.querySelectorAll('a, button, input, select, textarea').length;
+                    const h1 = document.querySelector('h1');
+                    const h1FontSize = h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0;
+                    const bodyFontSize = body ? parseFloat(getComputedStyle(body).fontSize) : 16;
+                    return {
+                        title: document.title,
+                        hasHorizontalOverflow,
+                        interactiveCount,
+                        h1FontSize,
+                        bodyFontSize,
+                        html: docEl.outerHTML
+                    };
+                }"""
+            )
+            browser.close()
+    except Exception:
+        return None
+
+    base = audit_html_document(metrics["html"], url)
+    overflow = bool(metrics["hasHorizontalOverflow"])
+    ratio = round(metrics["h1FontSize"] / max(metrics["bodyFontSize"], 1), 2) if metrics["h1FontSize"] else 0.0
+
+    base["evidence"].extend([
+        {
+            "check": "playwright_no_horizontal_overflow",
+            "measured_value": not overflow,
+            "threshold": "no overflow at 1280px",
+            "passed": not overflow,
+        },
+        {
+            "check": "playwright_computed_heading_ratio",
+            "measured_value": ratio,
+            "threshold": ">= 1.25",
+            "passed": ratio >= 1.25 or ratio == 0.0,
+        },
+    ])
+    if overflow:
+        base["recommendations"].append("Fix horizontal overflow at 1280px desktop viewport.")
+    base["audit_mode"] = "playwright_headless_chromium"
+    return base

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PERSONA UI Capture</title>
+  <style>
+    body {
+      width: 310px;
+      margin: 0;
+      padding: 14px;
+      background: #f6f5f1;
+      color: #141413;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .eyebrow { font-family: monospace; font-size: 10px; color: #d9480f; letter-spacing: 0.14em; }
+    h1 { font-size: 16px; margin: 4px 0 10px; }
+    label { display: block; font-family: monospace; font-size: 10px; color: #5f5d57; margin: 8px 0 3px; }
+    input, select {
+      width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 12px;
+      border: 1px solid #dcd9d0; background: #fff; border-radius: 2px;
+    }
+    button {
+      width: 100%; margin-top: 12px; padding: 8px; font-family: monospace; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.08em; border: none; border-radius: 2px;
+      background: #141413; color: #fff; cursor: pointer;
+    }
+    button:hover { background: #d9480f; }
+    #status { margin-top: 8px; font-family: monospace; font-size: 11px; color: #5f5d57; }
+  </style>
+</head>
+<body>
+  <div class="eyebrow">PERSONA UI · CAPTURE</div>
+  <h1>Save Reference &amp; Extract DNA</h1>
+
+  <label for="apiUrl">API URL</label>
+  <input id="apiUrl" type="url" value="http://127.0.0.1:8005" />
+
+  <label for="apiKey">API Key (pui_...)</label>
+  <input id="apiKey" type="password" placeholder="pui_..." />
+
+  <label for="title">Reference Title</label>
+  <input id="title" type="text" placeholder="Current Page" />
+
+  <label for="category">Category</label>
+  <select id="category">
+    <option value="developer_tool">Developer Tool</option>
+    <option value="ai_research">AI Research</option>
+    <option value="portfolio">Portfolio</option>
+    <option value="saas">SaaS</option>
+    <option value="analytics">Analytics</option>
+  </select>
+
+  <button id="captureBtn" type="button">Capture &amp; Extract DNA →</button>
+  <div id="status" aria-live="polite"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

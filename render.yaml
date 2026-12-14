@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: persona-ui-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AI_PROVIDER
+        value: deterministic
+      - key: CORS_ORIGINS
+        value: https://persona-ui.vercel.app
