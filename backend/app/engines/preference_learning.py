@@ -13,108 +13,96 @@ from app.models.preference import (
 TRAINING_DIMENSIONS = [
     {
         "dimension": "visual",
-        "preference_key": "theme_mode",
-        "prompt": "Which base surface polarity do you prefer for your primary workspace?",
-        "option_a": {"value": "dark", "label": "Dark Workspace", "preview": {"bg": "#0e1116", "fg": "#f1f5f9", "accent": "#38bdf8"}},
-        "option_b": {"value": "light", "label": "Light Paper", "preview": {"bg": "#f8fafc", "fg": "#0f172a", "accent": "#2563eb"}},
+        "preference_key": "surface_philosophy",
+        "prompt": "Which surface & color philosophy feels most authentic for your work?",
+        "options": [
+            {"value": "alabaster_vermilion", "label": "Warm Alabaster + Vermilion", "subtitle": "Swiss editorial paper (#F6F5F1) & crisp ink", "preview": {"bg": "#f6f5f1", "surface": "#ffffff", "fg": "#141413", "accent": "#d9480f"}},
+            {"value": "obsidian_ice", "label": "Obsidian Hairline + Ice", "subtitle": "Precision dark canvas (#0E0F12) & subtle borders", "preview": {"bg": "#0e0f12", "surface": "#16181d", "fg": "#f3f4f6", "accent": "#38bdf8"}},
+            {"value": "stark_monochrome", "label": "Stark Monochrome", "subtitle": "Pure black/white contrast, zero color noise", "preview": {"bg": "#000000", "surface": "#0a0a0a", "fg": "#ededed", "accent": "#ffffff"}},
+            {"value": "nordic_sage", "label": "Nordic Sage & Forest", "subtitle": "Calm botanical slate (#EEF1EE) & deep green", "preview": {"bg": "#eef1ee", "surface": "#f9faf8", "fg": "#162620", "accent": "#2d6a4f"}},
+        ],
     },
     {
         "dimension": "visual",
-        "preference_key": "information_density",
-        "prompt": "How much information density feels right for analytical & work views?",
-        "option_a": {"value": "compact", "label": "Compact & Dense", "preview": {"gap": "6px", "padding": "8px", "rows": 8}},
-        "option_b": {"value": "spacious", "label": "Spacious & Editorial", "preview": {"gap": "18px", "padding": "20px", "rows": 4}},
+        "preference_key": "layout_architecture",
+        "prompt": "Which spatial layout architecture fits your mental model best?",
+        "options": [
+            {"value": "split_inspector", "label": "Split-Pane Inspector", "subtitle": "Master list + sticky detail pane", "preview": {"layout": "split"}},
+            {"value": "bento_editorial", "label": "Bento Asymmetric Grid", "subtitle": "Weighted modular cells with clear hierarchy", "preview": {"layout": "bento"}},
+            {"value": "focused_canvas", "label": "Focused 68ch Canvas", "subtitle": "Distraction-free single-column reading/writing", "preview": {"layout": "canvas"}},
+            {"value": "ide_workbench", "label": "Multi-Pane Workbench", "subtitle": "Collapsible tree + tabbed center + telemetry", "preview": {"layout": "workbench"}},
+        ],
     },
     {
         "dimension": "visual",
         "preference_key": "typography_style",
-        "prompt": "Which typographic voice resonates more strongly?",
-        "option_a": {"value": "geometric_sans", "label": "Crisp Geometric Sans", "preview": {"font": "Inter", "weight": 600}},
-        "option_b": {"value": "editorial_serif", "label": "Editorial Serif + Sans", "preview": {"font": "Newsreader", "weight": 500}},
+        "prompt": "Which typographic voice and pairing resonates most?",
+        "options": [
+            {"value": "editorial_serif", "label": "Editorial Serif + Sans", "subtitle": "Instrument Serif display + Inter body", "preview": {"font": "Instrument Serif"}},
+            {"value": "geometric_sans", "label": "Crisp Geometric Sans", "subtitle": "Inter / Geist tight-tracked clarity", "preview": {"font": "Inter"}},
+            {"value": "technical_mono", "label": "Technical Sans + Tabular Mono", "subtitle": "JetBrains Mono metrics & code-first hierarchy", "preview": {"font": "JetBrains Mono"}},
+        ],
     },
     {
         "dimension": "ux",
         "preference_key": "navigation_style",
-        "prompt": "Which primary navigation model do you prefer?",
-        "option_a": {"value": "sidebar", "label": "Persistent Compact Sidebar", "preview": {"layout": "left_rail"}},
-        "option_b": {"value": "command_palette", "label": "Minimal Top Bar + Command Palette", "preview": {"layout": "top_cmdk"}},
+        "prompt": "Which primary navigation paradigm do you prefer?",
+        "options": [
+            {"value": "sidebar", "label": "Compact Rail + ⌘K", "subtitle": "Indexed left rail with instant palette", "preview": {"nav": "rail"}},
+            {"value": "command_palette", "label": "Command-First Launcher", "subtitle": "Zero persistent chrome, ⌘K everything", "preview": {"nav": "cmdk"}},
+            {"value": "top_bar", "label": "Editorial Masthead", "subtitle": "Clean horizontal top bar + breadcrumbs", "preview": {"nav": "topbar"}},
+            {"value": "minimal", "label": "Quiet Minimal Nav", "subtitle": "Single-row links, maximum content area", "preview": {"nav": "minimal"}},
+        ],
     },
     {
         "dimension": "ux",
-        "preference_key": "editing_pattern",
-        "prompt": "When editing structured records, which interaction do you prefer?",
-        "option_a": {"value": "inline_editing", "label": "Inline Direct Editing", "preview": {"mode": "inline"}},
-        "option_b": {"value": "modal_dialog", "label": "Focused Modal Dialog", "preview": {"mode": "modal"}},
-    },
-    {
-        "dimension": "visual",
-        "preference_key": "border_radius",
-        "prompt": "Which component corner geometry do you prefer?",
-        "option_a": {"value": "sharp_4px", "label": "Precision 4px", "preview": {"radius": "4px"}},
-        "option_b": {"value": "soft_12px", "label": "Soft 12px", "preview": {"radius": "12px"}},
+        "preference_key": "ux_micro_experience",
+        "prompt": "How should editing, details, and workflows feel in daily use?",
+        "options": [
+            {"value": "inline_editing", "label": "Inline Direct Edit + Undo", "subtitle": "Click-to-edit cells with optimistic undo toast", "preview": {"ux": "inline"}},
+            {"value": "progressive_drawer", "label": "Slide-Over Inspector Drawer", "subtitle": "Keep list context visible while editing details", "preview": {"ux": "drawer"}},
+            {"value": "keyboard_first", "label": "Keyboard-First (j/k, ⌘K, /)", "subtitle": "Full navigation & actions without touching mouse", "preview": {"ux": "kbd"}},
+            {"value": "guided_flow", "label": "Guided Stepper + Live Validation", "subtitle": "Clear progressive steps with real-time checks", "preview": {"ux": "stepper"}},
+        ],
     },
     {
         "dimension": "ux",
-        "preference_key": "keyboard_first_navigation",
-        "prompt": "How should primary workflows prioritize keyboard vs. visual controls?",
-        "option_a": {"value": "keyboard_first", "label": "Keyboard-First (⌘K, /, Shortcuts)", "preview": {"mode": "kbd"}},
-        "option_b": {"value": "visual_discoverable", "label": "Visual & Discoverable Buttons", "preview": {"mode": "mouse"}},
-    },
-    {
-        "dimension": "ux",
-        "preference_key": "search_and_filtering",
-        "prompt": "Which search and filtering experience do you prefer?",
-        "option_a": {"value": "instant_inline_filter", "label": "Instant Inline Filter Bar", "preview": {"search": "inline"}},
-        "option_b": {"value": "command_search_modal", "label": "Dedicated Search Overlay (⌘K)", "preview": {"search": "modal"}},
-    },
-    {
-        "dimension": "ux",
-        "preference_key": "feedback_and_undo",
-        "prompt": "How should the interface handle destructive actions and confirmations?",
-        "option_a": {"value": "optimistic_toast_undo", "label": "Optimistic Action + Undo Toast", "preview": {"feedback": "undo"}},
-        "option_b": {"value": "explicit_confirm_modal", "label": "Explicit Confirmation Prompt", "preview": {"feedback": "confirm"}},
-    },
-    {
-        "dimension": "ux",
-        "preference_key": "loading_experience",
-        "prompt": "Which loading state experience feels less distracting?",
-        "option_a": {"value": "structural_skeleton", "label": "Layout-Matched Skeleton", "preview": {"loading": "skeleton"}},
-        "option_b": {"value": "minimal_top_bar", "label": "Thin Top Progress Bar", "preview": {"loading": "bar"}},
-    },
-    {
-        "dimension": "ux",
-        "preference_key": "empty_state_style",
-        "prompt": "What kind of empty state helps you most on a new screen?",
-        "option_a": {"value": "guided_checklist", "label": "Guided Steps + Primary Action", "preview": {"empty": "guided"}},
-        "option_b": {"value": "minimal_prompt", "label": "Quiet Single-Line Prompt + CTA", "preview": {"empty": "minimal"}},
+        "preference_key": "data_display_grammar",
+        "prompt": "How should data, metrics, and status be presented?",
+        "options": [
+            {"value": "tabular_ledger", "label": "High-Density Tabular Ledger", "subtitle": "Hairline rows, tabular-nums, inline filters", "preview": {"data": "table"}},
+            {"value": "narrative_callouts", "label": "Narrative Callouts + Evidence", "subtitle": "Big editorial figures with plain-English rationale", "preview": {"data": "narrative"}},
+            {"value": "spatial_board", "label": "Spatial Status Board", "subtitle": "Grouped workflow columns with quick drag/triage", "preview": {"data": "board"}},
+        ],
     },
     {
         "dimension": "visual",
         "preference_key": "motion_intensity",
-        "prompt": "How much motion and transition choreography do you want?",
-        "option_a": {"value": "crisp_minimal_120ms", "label": "Crisp & Minimal (120ms)", "preview": {"motion": "120ms"}},
-        "option_b": {"value": "expressive_spring", "label": "Expressive Choreographed Motion", "preview": {"motion": "spring"}},
+        "prompt": "How should motion and transitions behave?",
+        "options": [
+            {"value": "instant_0ms", "label": "Zero / Instant (0–90ms)", "subtitle": "Pure speed, zero distraction", "preview": {"motion": "instant"}},
+            {"value": "crisp_150ms", "label": "Crisp Swiss Ease (150ms)", "subtitle": "Subtle decelerating micro-transitions", "preview": {"motion": "crisp"}},
+            {"value": "expressive_spring", "label": "Expressive Spring Physics", "subtitle": "Tactile overshoot for creative/portfolio feel", "preview": {"motion": "spring"}},
+        ],
     },
     {
         "dimension": "ux",
         "preference_key": "accessibility_contrast_priority",
         "prompt": "How should accessibility contrast & focus indicators be tuned?",
-        "option_a": {"value": "wcag_aaa_high_contrast", "label": "WCAG AAA + High-Contrast Focus Ring", "preview": {"a11y": "AAA"}},
-        "option_b": {"value": "wcag_aa_balanced", "label": "WCAG AA Balanced Contrast", "preview": {"a11y": "AA"}},
+        "options": [
+            {"value": "wcag_aaa_high_contrast", "label": "WCAG AAA + 2px Focus Ring", "subtitle": "7:1+ contrast and unmistakable keyboard focus", "preview": {"a11y": "AAA"}},
+            {"value": "wcag_aa_balanced", "label": "WCAG AA Balanced (4.5:1+)", "subtitle": "Standard AA contrast with subtle focus cues", "preview": {"a11y": "AA"}},
+        ],
     },
     {
         "dimension": "ux",
-        "preference_key": "form_validation_timing",
-        "prompt": "When should form validation feedback appear?",
-        "option_a": {"value": "realtime_inline", "label": "Real-Time Inline Field Validation", "preview": {"validation": "inline"}},
-        "option_b": {"value": "on_submit_summary", "label": "On-Submit Error Summary", "preview": {"validation": "submit"}},
-    },
-    {
-        "dimension": "ux",
-        "preference_key": "information_organization",
-        "prompt": "How should complex records and details be revealed?",
-        "option_a": {"value": "progressive_drawer", "label": "Master List + Slide-Over Detail", "preview": {"org": "drawer"}},
-        "option_b": {"value": "inline_accordion", "label": "Inline Expandable Sections", "preview": {"org": "accordion"}},
+        "preference_key": "loading_experience",
+        "prompt": "Which loading & empty-state experience feels best?",
+        "options": [
+            {"value": "structural_skeleton", "label": "Layout-Matched Skeleton", "subtitle": "Preserves spatial stability while fetching", "preview": {"load": "skeleton"}},
+            {"value": "minimal_top_bar", "label": "Thin Top Progress Line", "subtitle": "Zero layout shift, quiet progress indicator", "preview": {"load": "bar"}},
+            {"value": "guided_checklist", "label": "Guided Starter Checklist", "subtitle": "Actionable onboarding steps on empty screens", "preview": {"load": "checklist"}},
+        ],
     },
 ]
 
@@ -230,8 +218,11 @@ def get_next_training_pair(db: Session, profile_id: str) -> dict[str, Any]:
             best_candidate = item
 
     selected = best_candidate or TRAINING_DIMENSIONS[0]
+    opts = selected.get("options", [])
     return {
         **selected,
+        "option_a": opts[0] if len(opts) > 0 else None,
+        "option_b": opts[1] if len(opts) > 1 else None,
         "current_confidence": round(lowest_conf if lowest_conf <= 1.0 else 0.0, 2),
         "reason": (
             "No observations recorded yet for this dimension."

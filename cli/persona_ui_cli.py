@@ -57,6 +57,10 @@ def main() -> int:
     p_audit = sub.add_parser("audit", help="Audit a live URL (including localhost) for WCAG landmarks and AI-slop")
     p_audit.add_argument("url")
 
+    p_check = sub.add_parser("check", help="CI/CD guardrail: audit URL and fail (exit 1) if score < --min-score")
+    p_check.add_argument("url")
+    p_check.add_argument("--min-score", type=float, default=80.0)
+
     p_setup = sub.add_parser("setup-agent", help="Install PERSONA UI MCP server and skill for AI coding agents")
     p_setup.add_argument(
         "--target",
@@ -151,7 +155,7 @@ def main() -> int:
             )
             res.raise_for_status()
             print(json.dumps(res.json(), indent=2))
-        elif args.command == "audit":
+        elif args.command in ("audit", "check"):
             page_resp = client.get(args.url, follow_redirects=True)
             page_resp.raise_for_status()
             res = client.post(
@@ -160,7 +164,11 @@ def main() -> int:
                 json={"url": args.url, "html_snapshot": page_resp.text},
             )
             res.raise_for_status()
-            print(json.dumps(res.json(), indent=2))
+            data = res.json()
+            print(json.dumps(data, indent=2))
+            if args.command == "check" and data.get("overall_score", 0.0) < args.min_score:
+                print(f"CI CHECK FAILED: score {data.get('overall_score')} < {args.min_score}", file=sys.stderr)
+                return 1
     return 0
 
 

@@ -120,9 +120,73 @@ def generate_design_artifacts(
         ],
     }
 
+    safe_slug = "".join(ch if ch.isalnum() else "" for ch in project_name.title()) or "PersonaSurface"
+
+    react_code = (
+        f"import React from 'react';\n\n"
+        f"export function {safe_slug}Shell({{ children }}: {{ children: React.ReactNode }}) {{\n"
+        f"  return (\n"
+        f"    <main style={{{{ background: 'var(--pui-bg)', color: 'var(--pui-text)', fontFamily: 'var(--pui-font-sans)' }}}}>\n"
+        f"      {{children}}\n"
+        f"    </main>\n"
+        f"  );\n"
+        f"}}\n"
+    )
+
+    vue_code = (
+        f"<script setup lang=\"ts\">\n"
+        f"// {project_name} — Vue 3 Shell bound to PERSONA UI Contract\n"
+        f"</script>\n\n"
+        f"<template>\n"
+        f"  <main class=\"pui-shell\">\n"
+        f"    <slot />\n"
+        f"  </main>\n"
+        f"</template>\n\n"
+        f"<style scoped>\n"
+        f".pui-shell {{\n"
+        f"  background: var(--pui-bg);\n"
+        f"  color: var(--pui-text);\n"
+        f"  font-family: var(--pui-font-sans);\n"
+        f"  border-radius: var(--pui-radius-md);\n"
+        f"}}\n"
+        f"</style>\n"
+    )
+
+    svelte_code = (
+        f"<script lang=\"ts\">\n"
+        f"  let {{ children }} = $props();\n"
+        f"</script>\n\n"
+        f"<main class=\"pui-shell\">\n"
+        f"  {{@render children?.()}}\n"
+        f"</main>\n\n"
+        f"<style>\n"
+        f"  .pui-shell {{\n"
+        f"    background: var(--pui-bg);\n"
+        f"    color: var(--pui-text);\n"
+        f"    font-family: var(--pui-font-sans);\n"
+        f"  }}\n"
+        f"</style>\n"
+    )
+
+    figma_variables = {
+        "collection": project_name,
+        "modes": [theme_mode],
+        "variables": {
+            f"color/{k}": {"$type": "color", "$value": v} for k, v in colors.items()
+        } | {
+            f"radius/{k}": {"$type": "dimension", "$value": v} for k, v in tokens["radius"].items()
+        },
+    }
+
     return {
         "contract_json": contract,
         "tokens_json": tokens,
         "css_variables": css_variables,
         "tailwind_config": tailwind_config,
+        "framework_artifacts": {
+            "react": react_code,
+            "vue": vue_code,
+            "svelte": svelte_code,
+            "figma_variables": figma_variables,
+        },
     }

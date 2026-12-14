@@ -62,13 +62,33 @@ def resolve_effective_preferences(
     project_profile: Optional[ProjectProfile] = None,
 ) -> dict[str, Any]:
     """
-    Deterministic 4-level inheritance:
+    Deterministic 5-level inheritance:
+    0. ORGANIZATION PROFILE (if any)
     1. USER GLOBAL PROFILE
     2. PROJECT CATEGORY PROFILE
     3. PROJECT-SPECIFIC OVERRIDES
     4. COMPONENT OVERRIDES
     """
     resolved: dict[str, dict[str, Any]] = {}
+
+    # 0. Organization baseline profile (if user has an organization-scoped profile)
+    org_prof = (
+        db.query(DesignProfile)
+        .filter(DesignProfile.user_id == user_id, DesignProfile.scope_level == "organization")
+        .first()
+    )
+    if org_prof:
+        for p in org_prof.preferences:
+            if p.confirmation_status != "disabled":
+                val = p.selected_value.get("value") if isinstance(p.selected_value, dict) else p.selected_value
+                resolved[p.preference_key] = {
+                    "value": val,
+                    "dimension": p.dimension,
+                    "confidence": p.confidence,
+                    "strength": p.strength,
+                    "source_layer": "organization_profile",
+                    "explanation": p.explanation,
+                }
 
     # 1. Global profile
     global_prof = (

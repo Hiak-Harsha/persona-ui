@@ -112,6 +112,7 @@ def generate_design(
         "css_variables": spec.css_variables,
         "tailwind_config": spec.tailwind_config,
         "ux_spec": spec.ux_spec_json,
+        "framework_artifacts": artifacts.get("framework_artifacts", {}),
     }
 
 

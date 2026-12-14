@@ -39,13 +39,19 @@ interface GeneratedSpec {
   contract: Record<string, unknown>;
   css_variables: string;
   tailwind_config: string;
+  framework_artifacts?: {
+    react?: string;
+    vue?: string;
+    svelte?: string;
+    figma_variables?: Record<string, unknown>;
+  };
 }
 
 export function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [selected, setSelected] = useState<ProjectItem | null>(null);
   const [spec, setSpec] = useState<GeneratedSpec | null>(null);
-  const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "contract">("specimen");
+  const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "frameworks" | "contract">("specimen");
   const [overrideNotice, setOverrideNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("developer_tool");
@@ -315,8 +321,8 @@ export function ProjectsSection() {
 
               {spec && (
                 <div className="space-y-4">
-                  <div className="flex border-b border-[var(--pui-border)] gap-4">
-                    {(["specimen", "ux", "css", "contract"] as const).map((tab) => (
+                  <div className="flex flex-wrap border-b border-[var(--pui-border)] gap-4">
+                    {(["specimen", "ux", "css", "frameworks", "contract"] as const).map((tab) => (
                       <button
                         key={tab}
                         type="button"
@@ -333,6 +339,8 @@ export function ProjectsSection() {
                           ? "UX & A11y Spec"
                           : tab === "css"
                           ? "CSS Variables"
+                          : tab === "frameworks"
+                          ? "Vue / Svelte / Figma"
                           : "Contract JSON"}
                       </button>
                     ))}
@@ -386,9 +394,26 @@ export function ProjectsSection() {
                   )}
 
                   {artifactTab === "css" && (
-                    <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-64">
+                    <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-72">
                       {spec.css_variables}
                     </pre>
+                  )}
+
+                  {artifactTab === "frameworks" && (
+                    <div className="space-y-3">
+                      <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)]">Vue 3 SFC</div>
+                      <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-40">
+                        {spec.framework_artifacts?.vue || ""}
+                      </pre>
+                      <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)]">Svelte 5</div>
+                      <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-40">
+                        {spec.framework_artifacts?.svelte || ""}
+                      </pre>
+                      <div className="text-[10px] font-mono uppercase text-[var(--pui-text-muted)]">Figma Variables JSON</div>
+                      <pre className="text-xs font-mono p-3 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-40">
+                        {JSON.stringify(spec.framework_artifacts?.figma_variables || {}, null, 2)}
+                      </pre>
+                    </div>
                   )}
 
                   {artifactTab === "contract" && (

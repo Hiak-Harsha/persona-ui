@@ -28,7 +28,7 @@ def test_end_to_end_workflow_and_isolation(client):
 
     starters_res = client.get("/api/v1/references", headers=headers_a)
     assert starters_res.status_code == 200
-    assert len(starters_res.json()) >= 5
+    assert len(starters_res.json()) >= 10
 
     # 2. Upload screenshot reference & extract Design DNA (markers for unobservable motion)
     png_bytes = _make_png_bytes((12, 16, 24))
@@ -116,6 +116,9 @@ def test_end_to_end_workflow_and_isolation(client):
     assert gen_res.status_code == 201, gen_res.text
     assert "tokens" in gen_res.json()
     assert "--pui-bg:" in gen_res.json()["css_variables"]
+    assert "vue" in gen_res.json()["framework_artifacts"]
+    assert "svelte" in gen_res.json()["framework_artifacts"]
+    assert "figma_variables" in gen_res.json()["framework_artifacts"]
 
     tokens_res = client.get(f"/api/v1/projects/{proj_id}/tokens", headers=headers_a)
     assert tokens_res.status_code == 200

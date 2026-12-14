@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 
+interface TrainingOption {
+  value: string;
+  label: string;
+  subtitle?: string;
+  preview: Record<string, string>;
+}
+
 interface TrainingPair {
   profile_id: string;
   dimension: string;
@@ -10,8 +17,9 @@ interface TrainingPair {
   prompt: string;
   current_confidence: number;
   reason: string;
-  option_a: { value: string; label: string; preview: Record<string, unknown> };
-  option_b: { value: string; label: string; preview: Record<string, unknown> };
+  options?: TrainingOption[];
+  option_a?: TrainingOption;
+  option_b?: TrainingOption;
 }
 
 interface PreferenceItem {
@@ -27,148 +35,136 @@ interface PreferenceItem {
   explanation: string;
 }
 
-function MiniatureSpecimen({ prefKey, value }: { prefKey: string; value: string }) {
-  if (prefKey === "theme_mode") {
-    const isDark = value === "dark";
+function RichOptionSpecimen({ prefKey, opt }: { prefKey: string; opt: TrainingOption }) {
+  const p = opt.preview || {};
+
+  if (prefKey === "surface_philosophy") {
     return (
       <div
-        className="h-24 p-3 border flex flex-col justify-between"
-        style={{
-          backgroundColor: isDark ? "#121316" : "#FAFAF8",
-          borderColor: isDark ? "#2A2D34" : "#DCD9D0",
-          color: isDark ? "#F3F4F6" : "#141413",
-        }}
+        className="h-28 p-3 border flex flex-col justify-between"
+        style={{ backgroundColor: p.bg, borderColor: p.fg + "26", color: p.fg }}
       >
         <div className="flex items-center justify-between text-[10px] font-mono">
-          <span>WORKSPACE</span>
-          <span style={{ color: isDark ? "#38BDF8" : "#D9480F" }}>ACTIVE</span>
+          <span>SURFACE</span>
+          <span className="px-1.5 py-0.5 text-[9px]" style={{ backgroundColor: p.accent, color: p.bg }}>
+            ACCENT
+          </span>
         </div>
-        <div className="space-y-1.5">
-          <div className="h-2 w-3/4 opacity-80" style={{ backgroundColor: isDark ? "#272A30" : "#E5E2DA" }} />
-          <div className="h-2 w-1/2 opacity-60" style={{ backgroundColor: isDark ? "#272A30" : "#E5E2DA" }} />
+        <div className="p-2 border" style={{ backgroundColor: p.surface, borderColor: p.fg + "22" }}>
+          <div className="h-1.5 w-2/3" style={{ backgroundColor: p.fg, opacity: 0.75 }} />
+          <div className="h-1.5 w-1/3 mt-1.5" style={{ backgroundColor: p.fg, opacity: 0.35 }} />
         </div>
       </div>
     );
   }
 
-  if (prefKey === "information_density") {
-    const compact = value === "compact";
+  if (prefKey === "layout_architecture") {
+    if (p.layout === "split") {
+      return (
+        <div className="h-28 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex">
+          <div className="w-1/3 border-r border-[var(--pui-border)] p-2 space-y-1.5">
+            <div className="h-2 bg-[var(--pui-accent)]" />
+            <div className="h-2 bg-[var(--pui-border)]" />
+            <div className="h-2 bg-[var(--pui-border)]" />
+          </div>
+          <div className="flex-1 p-2.5 bg-[var(--pui-surface)] space-y-2">
+            <div className="h-3 w-1/2 bg-[var(--pui-text)]/80" />
+            <div className="h-12 border border-[var(--pui-border)]" />
+          </div>
+        </div>
+      );
+    }
+    if (p.layout === "bento") {
+      return (
+        <div className="h-28 p-2 border border-[var(--pui-border)] bg-[var(--pui-bg)] grid grid-cols-3 grid-rows-2 gap-1.5">
+          <div className="col-span-2 row-span-2 border border-[var(--pui-border)] bg-[var(--pui-surface)] p-2">
+            <div className="h-2 w-8 bg-[var(--pui-accent)]" />
+          </div>
+          <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)]" />
+          <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)]" />
+        </div>
+      );
+    }
+    if (p.layout === "canvas") {
+      return (
+        <div className="h-28 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex justify-center">
+          <div className="w-2/3 bg-[var(--pui-surface)] border border-[var(--pui-border)] p-2.5 space-y-1.5">
+            <div className="h-2.5 w-3/4 bg-[var(--pui-text)]/80" />
+            <div className="h-1.5 w-full bg-[var(--pui-border)]" />
+            <div className="h-1.5 w-5/6 bg-[var(--pui-border)]" />
+          </div>
+        </div>
+      );
+    }
     return (
-      <div className="h-24 p-2.5 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center gap-1">
-        {Array.from({ length: compact ? 5 : 2 }).map((_, idx) => (
-          <div
-            key={idx}
-            className={`w-full border border-[var(--pui-border)] bg-[var(--pui-surface)] ${
-              compact ? "h-3" : "h-7"
-            }`}
-          />
-        ))}
+      <div className="h-28 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col">
+        <div className="flex-1 flex">
+          <div className="w-10 border-r border-[var(--pui-border)] bg-[var(--pui-surface)]" />
+          <div className="flex-1 p-2" />
+        </div>
+        <div className="h-6 border-t border-[var(--pui-border)] bg-[var(--pui-surface)] px-2 flex items-center text-[9px] font-mono">
+          TELEMETRY
+        </div>
       </div>
     );
   }
 
   if (prefKey === "typography_style") {
-    const isSerif = value === "editorial_serif";
+    const cls =
+      opt.value === "editorial_serif"
+        ? "font-display text-2xl"
+        : opt.value === "technical_mono"
+        ? "font-mono text-base font-semibold"
+        : "text-lg font-semibold tracking-tight";
     return (
-      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center">
-        <div className={isSerif ? "font-display text-2xl" : "text-lg font-semibold tracking-tight"}>
-          Design Hierarchy
+      <div className="h-28 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center">
+        <div className={cls}>Aa Bb · System 01</div>
+        <div className="text-[11px] text-[var(--pui-text-muted)] mt-1">{opt.subtitle}</div>
+      </div>
+    );
+  }
+
+  if (prefKey === "data_display_grammar") {
+    if (p.data === "table") {
+      return (
+        <div className="h-28 p-2.5 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center gap-1 font-mono text-[9px]">
+          <div className="flex justify-between px-2 py-1 bg-[var(--pui-surface)] border border-[var(--pui-border)]">
+            <span>SVC-01</span><span>99.98%</span>
+          </div>
+          <div className="flex justify-between px-2 py-1 bg-[var(--pui-surface)] border border-[var(--pui-border)]">
+            <span>SVC-02</span><span>14.2ms</span>
+          </div>
+          <div className="flex justify-between px-2 py-1 bg-[var(--pui-surface)] border border-[var(--pui-border)]">
+            <span>SVC-03</span><span>0 ERR</span>
+          </div>
         </div>
-        <div className="text-[11px] text-[var(--pui-text-muted)] mt-1">
-          {isSerif ? "Editorial contrast & literary rhythm" : "Precision geometric clarity"}
+      );
+    }
+    if (p.data === "narrative") {
+      return (
+        <div className="h-28 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center">
+          <div className="font-display text-3xl text-[var(--pui-accent)]">96.2%</div>
+          <div className="text-[10px] text-[var(--pui-text-muted)]">WCAG AA verified across 6 surfaces</div>
         </div>
-      </div>
-    );
-  }
-
-  if (prefKey === "navigation_style") {
-    const isSidebar = value === "sidebar";
+      );
+    }
     return (
-      <div className="h-24 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex overflow-hidden">
-        {isSidebar ? (
-          <>
-            <div className="w-12 border-r border-[var(--pui-border)] bg-[var(--pui-surface)] p-1.5 space-y-1">
-              <div className="h-1.5 bg-[var(--pui-accent)]" />
-              <div className="h-1.5 bg-[var(--pui-border)]" />
-              <div className="h-1.5 bg-[var(--pui-border)]" />
-            </div>
-            <div className="flex-1 p-2" />
-          </>
-        ) : (
-          <div className="flex-1 flex flex-col">
-            <div className="h-6 border-b border-[var(--pui-border)] bg-[var(--pui-surface)] px-2 flex items-center justify-between">
-              <div className="h-1.5 w-10 bg-[var(--pui-border)]" />
-              <div className="px-1.5 py-0.5 text-[8px] font-mono border border-[var(--pui-border)]">⌘K</div>
-            </div>
-            <div className="flex-1" />
+      <div className="h-28 p-2 border border-[var(--pui-border)] bg-[var(--pui-bg)] grid grid-cols-3 gap-1.5">
+        {["TODO", "ACTIVE", "DONE"].map((col) => (
+          <div key={col} className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-1 text-[8px] font-mono">
+            {col}
           </div>
-        )}
-      </div>
-    );
-  }
-
-  if (prefKey === "keyboard_first_navigation") {
-    const isKbd = value === "keyboard_first";
-    return (
-      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center gap-2">
-        {isKbd ? (
-          <div className="flex items-center gap-1.5 text-[11px] font-mono">
-            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">⌘K</kbd>
-            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">/</kbd>
-            <kbd className="px-2 py-1 border border-[var(--pui-border-strong)] bg-[var(--pui-surface)]">ESC</kbd>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-3 py-1 bg-[var(--pui-text)] text-[var(--pui-surface)]">New Item</span>
-            <span className="px-3 py-1 border border-[var(--pui-border)] bg-[var(--pui-surface)]">Filter</span>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (prefKey === "accessibility_contrast_priority") {
-    const isAAA = value === "wcag_aaa_high_contrast";
-    return (
-      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-between">
-        <div
-          className={`px-3 py-1.5 text-xs font-mono ${
-            isAAA ? "bg-[#000000] text-white ring-2 ring-[var(--pui-accent)] ring-offset-2" : "bg-[var(--pui-surface)] border border-[var(--pui-border)]"
-          }`}
-        >
-          {isAAA ? "AAA · 12.6:1 + 2px Focus" : "AA · 5.2:1 Balanced"}
-        </div>
-      </div>
-    );
-  }
-
-  if (prefKey === "feedback_and_undo") {
-    const isUndo = value === "optimistic_toast_undo";
-    return (
-      <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center">
-        {isUndo ? (
-          <div className="px-3 py-1.5 bg-[var(--pui-text)] text-[var(--pui-surface)] text-[11px] font-mono flex items-center gap-3">
-            <span>Archived</span>
-            <span className="text-[var(--pui-accent)] underline">UNDO</span>
-          </div>
-        ) : (
-          <div className="px-3 py-1.5 bg-[var(--pui-surface)] border border-[var(--pui-border-strong)] text-[11px] flex items-center gap-2">
-            <span>Confirm delete?</span>
-            <span className="px-1.5 py-0.5 bg-[var(--pui-danger)] text-white text-[10px]">Delete</span>
-          </div>
-        )}
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="h-24 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex items-center justify-center">
-      <div
-        className="px-4 py-2 border border-[var(--pui-text)] bg-[var(--pui-surface)] text-xs font-mono"
-        style={{ borderRadius: value.includes("12px") ? "12px" : "2px" }}
-      >
-        {value.replace(/_/g, " ")}
-      </div>
+    <div className="h-28 p-3 border border-[var(--pui-border)] bg-[var(--pui-bg)] flex flex-col justify-center items-start gap-1.5">
+      <span className="px-2 py-0.5 text-[10px] font-mono border border-[var(--pui-text)] bg-[var(--pui-surface)]">
+        {opt.value.replace(/_/g, " ")}
+      </span>
+      <span className="text-[11px] text-[var(--pui-text-muted)]">{opt.subtitle || opt.label}</span>
     </div>
   );
 }
@@ -220,8 +216,6 @@ export function PreferenceStudioSection() {
     }
   }
 
-  const filteredPrefs = prefs.filter((p) => (dimFilter === "all" ? true : p.dimension === dimFilter));
-
   async function exportPersonaJson() {
     try {
       const me = await apiRequest<{ id: string }>("/profiles/me");
@@ -238,16 +232,23 @@ export function PreferenceStudioSection() {
     }
   }
 
+  const options =
+    pair?.options && pair.options.length > 0
+      ? pair.options
+      : [pair?.option_a, pair?.option_b].filter((x): x is TrainingOption => Boolean(x));
+
+  const filteredPrefs = prefs.filter((p) => (dimFilter === "all" ? true : p.dimension === dimFilter));
+
   return (
     <div className="space-y-8">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--pui-border)] pb-4 gap-3">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
-            03 · VISUAL, UX &amp; ACCESSIBILITY CALIBRATION
+            03 · MULTI-OPTION VISUAL, UX &amp; ACCESSIBILITY CALIBRATION
           </div>
           <h1 className="font-display text-4xl mt-1">Preference Studio</h1>
           <p className="text-xs text-[var(--pui-text-muted)] mt-1">
-            Calibrates 15+ visual, interaction, workflow, loading, motion, and WCAG accessibility dimensions.
+            Compare diverse industry paradigms across layout, surface philosophy, interaction, data grammar, and motion.
           </p>
         </div>
         <button
@@ -268,7 +269,7 @@ export function PreferenceStudioSection() {
               {pair.dimension} / {pair.preference_key}
             </span>
             <span className="text-[11px] font-mono text-[var(--pui-text-muted)]">
-              Current Confidence: {Math.round(pair.current_confidence * 100)}%
+              Confidence: {Math.round(pair.current_confidence * 100)}%
             </span>
           </div>
 
@@ -278,27 +279,30 @@ export function PreferenceStudioSection() {
               <p className="text-xs text-[var(--pui-text-muted)] mt-1">{pair.reason}</p>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-5">
-              {[
-                { opt: pair.option_a, other: pair.option_b },
-                { opt: pair.option_b, other: pair.option_a },
-              ].map(({ opt, other }) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => choose(opt.value, other.value)}
-                  className="text-left p-4 border border-[var(--pui-border)] hover:border-[var(--pui-text)] transition-colors space-y-3 group"
-                >
-                  <MiniatureSpecimen prefKey={pair.preference_key} value={opt.value} />
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">{opt.label}</span>
-                    <span className="text-[11px] font-mono text-[var(--pui-accent)] opacity-0 group-hover:opacity-100">
-                      SELECT →
-                    </span>
-                  </div>
-                </button>
-              ))}
+            <div className={`grid gap-4 ${options.length >= 3 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2"}`}>
+              {options.map((opt) => {
+                const other = options.find((o) => o.value !== opt.value) || opt;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => choose(opt.value, other.value)}
+                    className="text-left p-3.5 border border-[var(--pui-border)] hover:border-[var(--pui-text)] transition-colors space-y-3 group flex flex-col justify-between"
+                  >
+                    <RichOptionSpecimen prefKey={pair.preference_key} opt={opt} />
+                    <div>
+                      <div className="text-xs font-medium">{opt.label}</div>
+                      {opt.subtitle && (
+                        <div className="text-[11px] text-[var(--pui-text-muted)] mt-0.5">{opt.subtitle}</div>
+                      )}
+                      <div className="mt-2 text-[10px] font-mono text-[var(--pui-accent)] opacity-0 group-hover:opacity-100">
+                        CHOOSE THIS PARADIGM →
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -328,7 +332,7 @@ export function PreferenceStudioSection() {
         </div>
         {filteredPrefs.length === 0 ? (
           <div className="p-6 text-xs text-[var(--pui-text-muted)]">
-            Complete a comparison above to record your first preference observation.
+            Select a design paradigm above to start calibrating your Personal Design Profile.
           </div>
         ) : (
           <div className="divide-y divide-[var(--pui-border)]">
