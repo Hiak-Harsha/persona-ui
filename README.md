@@ -4,6 +4,7 @@
 [![Publish to PyPI](https://github.com/Hiak-Harsha/persona-ui/actions/workflows/publish.yml/badge.svg)](https://github.com/Hiak-Harsha/persona-ui/actions/workflows/publish.yml)
 [![PyPI version](https://img.shields.io/pypi/v/persona-ui.svg)](https://pypi.org/project/persona-ui/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](./LICENSE)
+[![M8ven Trust Index](https://img.shields.io/badge/MCP-M8ven_Trust_Index-111111)](https://getm8ven.com/mcp/hiak-harsha/persona-ui)
 
 **Personal Design Intelligence, Preference Learning & Universal UI/UX Engineering Infrastructure.**
 
