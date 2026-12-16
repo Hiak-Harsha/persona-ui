@@ -20,6 +20,7 @@ export function CommandPalette({ open, items, onClose, onSelect }: CommandPalett
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const filtered = items.filter(
     (item) =>
@@ -29,9 +30,13 @@ export function CommandPalette({ open, items, onClose, onSelect }: CommandPalett
 
   useEffect(() => {
     if (open) {
+      prevFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery("");
       setActiveIdx(0);
       setTimeout(() => inputRef.current?.focus(), 10);
+    } else if (prevFocusRef.current) {
+      prevFocusRef.current.focus();
+      prevFocusRef.current = null;
     }
   }, [open]);
 

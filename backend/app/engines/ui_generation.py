@@ -2,6 +2,9 @@ import json
 from typing import Any
 
 
+from app.engines.decision_engine import SURFACE_PALETTES
+
+
 def generate_design_artifacts(
     project_name: str,
     project_category: str,
@@ -10,63 +13,109 @@ def generate_design_artifacts(
     context_brief: dict[str, Any],
     ux_spec: dict[str, Any],
     composed_dna: dict[str, Any] | None = None,
+    selected_candidate: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate a framework-independent Personal Design Contract + tokens, CSS variables, Tailwind config, and code."""
     prefs = resolved_preferences.get("preferences", {})
     decisions = context_brief.get("effective_decisions", {})
-    theme_mode = (composed_dna or {}).get("colors", {}).get("theme_mode") or decisions.get("theme_mode", "dark")
-    density = (composed_dna or {}).get("layout", {}).get("density") or decisions.get("density", "balanced")
+    dna_colors = (composed_dna or {}).get("colors", {})
+    dna_layout = (composed_dna or {}).get("layout", {})
+    dna_spacing = (composed_dna or {}).get("spacing", {})
+    dna_motion = (composed_dna or {}).get("motion", {})
 
-    if theme_mode == "dark":
+    theme_mode = (
+        (selected_candidate or {}).get("colors", {}).get("theme_mode")
+        or dna_colors.get("theme_mode")
+        or decisions.get("theme_mode", "dark")
+    )
+    density = (
+        (selected_candidate or {}).get("density")
+        or dna_layout.get("density")
+        or decisions.get("density", "balanced")
+    )
+
+    surface_pref = prefs.get("surface_philosophy", {}).get("value")
+    if selected_candidate and selected_candidate.get("colors"):
+        colors = dict(selected_candidate["colors"])
+        colors.pop("theme_mode", None)
+    elif surface_pref in SURFACE_PALETTES and SURFACE_PALETTES[surface_pref]["theme_mode"] == theme_mode:
+        colors = {k: v for k, v in SURFACE_PALETTES[surface_pref].items() if k != "theme_mode"}
+    elif theme_mode == "dark":
         colors = {
-            "bg": "#0b0e14",
-            "surface": "#131722",
-            "surface_elevated": "#1a202e",
-            "border": "#262f40",
-            "text_primary": "#f1f5f9",
-            "text_secondary": "#94a3b8",
-            "accent": (composed_dna or {}).get("colors", {}).get("accent", "#38bdf8"),
+            "bg": dna_colors.get("background", "#0e0f12"),
+            "surface": dna_colors.get("surface", "#16181d"),
+            "surface_elevated": "#1e222a",
+            "border": "#2a2f3a",
+            "text_primary": dna_colors.get("text_primary", "#f3f4f6"),
+            "text_secondary": "#9ca3af",
+            "accent": dna_colors.get("accent", "#38bdf8"),
             "accent_fg": "#082f49",
             "danger": "#f87171",
             "success": "#34d399",
         }
     else:
         colors = {
-            "bg": "#f8fafc",
-            "surface": "#ffffff",
-            "surface_elevated": "#f1f5f9",
-            "border": "#e2e8f0",
-            "text_primary": "#0f172a",
-            "text_secondary": "#475569",
-            "accent": (composed_dna or {}).get("colors", {}).get("accent", "#2563eb"),
+            "bg": dna_colors.get("background", "#f6f5f1"),
+            "surface": dna_colors.get("surface", "#ffffff"),
+            "surface_elevated": "#eeece6",
+            "border": "#dcd9d0",
+            "text_primary": dna_colors.get("text_primary", "#141413"),
+            "text_secondary": "#5f5d57",
+            "accent": dna_colors.get("accent", "#b83b0a"),
             "accent_fg": "#ffffff",
-            "danger": "#dc2626",
-            "success": "#059669",
+            "danger": "#b91c1c",
+            "success": "#1b6e42",
         }
 
-    radius_pref = prefs.get("border_radius", {}).get("value", "sharp_4px" if density == "compact" else "soft_8px")
-    radius_px = 4 if "4px" in str(radius_pref) else 8 if "8px" in str(radius_pref) else 10
+    radius_pref = prefs.get("border_radius", {}).get("value")
+    if selected_candidate and "radius_px" in selected_candidate:
+        radius_px = int(selected_candidate["radius_px"])
+    elif radius_pref:
+        radius_px = 4 if "4px" in str(radius_pref) else 8 if "8px" in str(radius_pref) else 10
+    else:
+        radius_px = 4 if density == "compact" else 6 if density == "balanced" else 8
 
+    typo_style = (selected_candidate or {}).get("typography_style") or decisions.get("typography", "geometric_sans")
+    default_heading = (
+        "Instrument Serif, Newsreader, Georgia, serif"
+        if "serif" in str(typo_style)
+        else "JetBrains Mono, ui-monospace, monospace"
+        if "mono" in str(typo_style)
+        else "Inter, system-ui, sans-serif"
+    )
     typography = {
-        "font_sans": (composed_dna or {}).get("typography", {}).get("body_font", "Inter, system-ui, sans-serif"),
-        "font_heading": (composed_dna or {}).get("typography", {}).get("heading_font", "Inter, system-ui, sans-serif"),
-        "font_mono": "JetBrains Mono, ui-monospace, monospace",
+        "font_sans": (selected_candidate or {}).get("fonts", {}).get("body") or (composed_dna or {}).get("typography", {}).get("body_font", "Inter, system-ui, sans-serif"),
+        "font_heading": (selected_candidate or {}).get("fonts", {}).get("heading") or (composed_dna or {}).get("typography", {}).get("heading_font", default_heading),
+        "font_mono": (selected_candidate or {}).get("fonts", {}).get("mono", "JetBrains Mono, ui-monospace, monospace"),
         "base_size_px": 14 if density == "compact" else 15,
-        "scale_ratio": 1.15 if density == "compact" else 1.25,
+        "scale_ratio": (selected_candidate or {}).get("scale_ratio") or (1.15 if density == "compact" else 1.25),
     }
 
     spacing = {
-        "unit_px": 4 if density == "compact" else 8,
-        "panel_padding_px": 12 if density == "compact" else 20,
-        "section_gap_px": 20 if density == "compact" else 36,
+        "unit_px": int(dna_spacing.get("base_unit_px") or (selected_candidate or {}).get("spacing_unit_px") or (4 if density == "compact" else 8)),
+        "panel_padding_px": int(dna_spacing.get("card_padding_px") or (12 if density == "compact" else 20)),
+        "section_gap_px": int(dna_spacing.get("section_gap_px") or (20 if density == "compact" else 36)),
     }
+
+    motion_pref = prefs.get("motion_intensity", {}).get("value") or decisions.get("motion_intensity", "crisp_150ms")
+    if motion_pref == "instant_0ms":
+        motion_tokens = {"duration_fast_ms": 0, "duration_normal_ms": 80, "easing": "linear"}
+    elif motion_pref == "expressive_spring":
+        motion_tokens = {"duration_fast_ms": 180, "duration_normal_ms": 280, "easing": "cubic-bezier(0.34, 1.56, 0.64, 1)"}
+    else:
+        dur = dna_motion.get("duration_ms")
+        motion_tokens = {
+            "duration_fast_ms": min(120, int(dur)) if isinstance(dur, int) else 120,
+            "duration_normal_ms": int(dur) if isinstance(dur, int) else 160,
+            "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        }
 
     tokens = {
         "colors": colors,
         "typography": typography,
         "spacing": spacing,
         "radius": {"sm": f"{max(2, radius_px - 2)}px", "md": f"{radius_px}px", "lg": f"{radius_px + 4}px"},
-        "motion": {"duration_fast_ms": 120, "duration_normal_ms": 180, "easing": "cubic-bezier(0.2, 0, 0, 1)"},
+        "motion": motion_tokens,
     }
 
     css_variables = (

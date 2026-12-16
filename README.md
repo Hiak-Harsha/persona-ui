@@ -26,9 +26,10 @@ PERSONA UI learns how individual developers and designers want software to look,
 
 ### 1. Reference Intelligence & Design DNA Extraction
 - **Screenshot Analysis**: Extracts dominant color palettes, relative luminance polarity (`dark`/`light`), and density heuristics via Pillow pixel quantization.
-- **Public URL Inspection**: SSRF-protected DOM/CSS metadata extraction for permitted public URLs (fonts, colors, navigation patterns).
+- **Public URL Inspection**: SSRF-protected DOM/CSS metadata extraction for permitted public URLs, including CSS custom properties, `theme-color`, and up to 2 external `<link rel="stylesheet">` files.
 - **Description Analysis**: Structured extraction using local **Ollama** (`llama3.2:latest`) with a deterministic heuristic fallback.
-- **Honest Observability**: Unobservable properties from static screenshots (e.g., motion/transitions, keyboard shortcuts) are explicitly marked `unknown` with `0.0` confidence rather than guessed.
+- **Honest Observability & Provenance**: Explicitly separates `observed_properties`, `inferred_properties`, and `unobservable_properties` (marking static-screenshot motion/keyboard traits `unknown` with `0.0` confidence).
+- **Hybrid Semantic Search**: IDF-weighted TF-IDF + character trigram + DesignDNA confidence reranking across your reference library.
 
 ### 2. Personal Preference Learning Engine
 - **Bradley-Terry Pairwise Ranking**: Probabilistic ranking updates latent preference scores, strength, and confidence from isolated side-by-side comparisons.
@@ -45,10 +46,11 @@ USER GLOBAL PROFILE
 - Project-specific overrides **never** silently mutate your Global Profile.
 - Repeated adjustments across multiple projects surface an explicit **Promotion Suggestion** requiring user approval.
 
-### 4. Project Context Intelligence, Remixing & Quality Audit
-- **Project Design Briefs**: Prevents preference overfitting by balancing user preferences with application category requirements.
-- **Design Remix Engine**: Combines properties across multiple references (`typography` from A, `layout` from B) with automated conflict detection (`DENSITY_TYPOGRAPHY_MISMATCH`, etc.) and provenance tracking.
-- **Quality & Anti-Slop Engine**: Computes real WCAG contrast ratios, validates typography scale & spacing grid consistency, and flags generic AI anti-patterns (e.g., excessive rounded corners).
+### 4. Multidimensional Decision Engine, Remixing & Multi-Viewport Audit
+- **3-Direction Decision Engine (`POST /api/v1/designs/directions`)**: Generates 3 distinct, ranked design directions (`Precision Analytical`, `Balanced Studio`, `Editorial Canvas`) with 6-dimension transparent scoring, conflict detection, trade-offs, and evidence-grounded engineering recommendations.
+- **Automatic Inspiration Grounding**: Automatically retrieves the top 3 matching UI inspirations from your library for each project when generating directions or contracts.
+- **Design Remix Engine**: Combines properties across multiple references (`typography` from A, `layout` from B) with automated conflict detection and provenance tracking.
+- **Quality & Multi-Viewport Playwright Audit**: Computes WCAG AA (`4.5:1`) and AAA (`7.0:1`) contrast ratios, validates typography scale & spacing grids, flags AI anti-patterns, and runs SSRF-guarded headless Chromium audits across Desktop (`1280x800`), Tablet (`768x1024`), and Mobile (`375x812`) viewports.
 
 ### 5. Developer Ecosystem (REST API, CLI, MCP)
 - **Versioned REST API** (`/api/v1`) with JWT + `X-API-Key` authentication and tenant isolation.
@@ -138,14 +140,19 @@ Or configure manually:
 - **Command**: `python /path/to/persona-ui/mcp/server.py`
 - **Env**: `PERSONA_UI_API_URL=http://127.0.0.1:8000`, `PERSONA_UI_API_KEY=pui_your_key`
 
-Exposed MCP Tools:
+Exposed MCP Tools (13):
 - `get_my_profile`
+- `list_projects`
 - `search_references`
+- `ingest_reference_url`
 - `create_project`
+- `generate_design_directions`
 - `generate_design_contract`
+- `remix_design`
 - `get_project_contract`
 - `get_project_tokens`
 - `evaluate_design`
+- `audit_url`
 - `submit_preference_feedback`
 
 ---
@@ -174,6 +181,6 @@ npm run build
 ---
 
 ## Known Limitations & Roadmap
-- **Headless Browser Visual Audits**: Contract-level WCAG contrast and anti-slop checks are active; live Playwright rendered-DOM audits are planned next.
-- **Additional Framework Adapters**: React, Next.js, CSS variables, and Tailwind configs are generated; Vue and Svelte component templates are on the roadmap.
-- **Browser Extension & Figma Sync**: Planned as external ingestion channels feeding `/api/v1/references`.
+- **Vector Embeddings & Background Workers**: `pgvector` and `Redis` are defined in `docker-compose.yml` (with Redis-backed rate limiting supported via `REDIS_URL`), while local dev defaults to SQLite and hybrid TF-IDF/trigram semantic search.
+- **Additional Framework Adapters**: React, Next.js, CSS variables, and Tailwind configs are generated; Vue and Svelte output minimal starter templates.
+- **Browser Extension & Figma Sync**: Chrome MV3 screenshot-capture extension is available in `extension/`; Figma API sync and before/after screenshot diffing are on the roadmap.

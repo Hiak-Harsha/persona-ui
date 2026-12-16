@@ -41,6 +41,38 @@ CATEGORY_BASELINES: dict[str, dict[str, Any]] = {
         "layout_strategy": "header_plus_sidebar_workspace",
         "rationale": "SaaS applications balance discoverable controls for new users with efficient workflows for daily users.",
     },
+    "productivity": {
+        "recommended_density": "compact",
+        "recommended_navigation": "sidebar_with_command_palette",
+        "recommended_typography": "geometric_sans",
+        "keyboard_first": True,
+        "layout_strategy": "split_master_detail_workspace",
+        "rationale": "Productivity tools benefit from fast keyboard triage, inline editing, and low-chrome list/detail views.",
+    },
+    "ecommerce": {
+        "recommended_density": "balanced",
+        "recommended_navigation": "top_bar",
+        "recommended_typography": "geometric_sans",
+        "keyboard_first": False,
+        "layout_strategy": "catalog_grid_with_sticky_checkout",
+        "rationale": "E-commerce prioritizes clear visual hierarchy, trustworthy pricing legibility, and low-friction checkout.",
+    },
+    "marketing": {
+        "recommended_density": "spacious",
+        "recommended_navigation": "minimal_top_bar",
+        "recommended_typography": "editorial_serif_plus_sans",
+        "keyboard_first": False,
+        "layout_strategy": "narrative_section_flow",
+        "rationale": "Marketing sites rely on clear narrative pacing, expressive typography, and focused conversion CTAs.",
+    },
+    "mobile": {
+        "recommended_density": "balanced",
+        "recommended_navigation": "bottom_tab_bar",
+        "recommended_typography": "geometric_sans",
+        "keyboard_first": False,
+        "layout_strategy": "single_column_thumb_zone",
+        "rationale": "Mobile interfaces require 44px+ touch targets, bottom-anchored primary actions, and shallow navigation.",
+    },
 }
 
 # Deterministic weighted domain-signal rules: (keywords, dimension, preference_key, value, weight, rationale)
@@ -205,33 +237,83 @@ def generate_project_brief(
         resolved_preferences=resolved_preferences,
     )
 
-    # Determine if user's global density preference conflicts with project category needs
-    user_density = prefs.get("information_density", {}).get("value")
-    effective_density = data_density_requirement or baseline["recommended_density"]
+    # Map trained surface_philosophy / layout_architecture when explicit overrides aren't set
+    surface_pref = prefs.get("surface_philosophy", {}).get("value")
+    layout_pref = prefs.get("layout_architecture", {}).get("value")
+    layout_to_density = {
+        "ide_workbench": "compact",
+        "split_inspector": "balanced",
+        "bento_editorial": "balanced",
+        "focused_canvas": "spacious",
+    }
+    surface_to_theme = {
+        "obsidian_ice": "dark",
+        "stark_monochrome": "dark",
+        "alabaster_vermilion": "light",
+        "nordic_sage": "light",
+    }
+
+    user_density = prefs.get("information_density", {}).get("value") or layout_to_density.get(layout_pref)
+    effective_density = data_density_requirement or user_density or baseline["recommended_density"]
     adaptations: list[str] = []
 
-    if user_density and user_density != baseline["recommended_density"]:
+    if user_density and user_density != baseline["recommended_density"] and data_density_requirement:
         adaptations.append(
             f"Your profile leans '{user_density}', but '{category}' projects typically work best with "
             f"'{baseline['recommended_density']}'. Using '{effective_density}' for this project without altering your global profile."
         )
 
-    theme_mode = prefs.get("theme_mode", {}).get("value", "dark" if category in ("developer_tool", "analytics") else "light")
-    nav_style = prefs.get("navigation_style", {}).get("value", baseline["recommended_navigation"])
+    theme_mode = (
+        prefs.get("theme_mode", {}).get("value")
+        or surface_to_theme.get(surface_pref)
+        or ("dark" if category in ("developer_tool", "analytics") else "light")
+    )
+    nav_style = prefs.get("navigation_style", {}).get("value") or baseline["recommended_navigation"]
+    typography = prefs.get("typography_style", {}).get("value") or baseline["recommended_typography"]
+    ux_micro = prefs.get("ux_micro_experience", {}).get("value") or prefs.get("editing_pattern", {}).get("value") or "inline_editing"
+    motion = prefs.get("motion_intensity", {}).get("value") or "crisp_150ms"
+    data_grammar = prefs.get("data_display_grammar", {}).get("value") or "tabular_ledger"
+    loading_exp = prefs.get("loading_experience", {}).get("value") or "structural_skeleton"
+    keyboard_first = baseline["keyboard_first"] or ux_micro == "keyboard_first" or nav_style == "command_palette"
+
+    effective_a11y = accessibility_level
+    if prefs.get("accessibility_contrast_priority", {}).get("value") == "wcag_aaa_high_contrast" and effective_a11y == "WCAG_AA":
+        effective_a11y = "WCAG_AAA"
+        adaptations.append("Upgraded accessibility target to WCAG_AAA based on your accessibility_contrast_priority preference.")
+
+    # Apply top domain-signal recommendations when user didn't explicitly lock the dimension
+    for rec in recommended_prefs:
+        if rec.get("calculated_score", 0.0) < 0.78:
+            continue
+        dim = rec.get("dimension")
+        val = rec.get("recommended_value")
+        if dim == "accessibility_contrast_priority" and val == "wcag_aaa_high_contrast" and effective_a11y != "WCAG_AAA":
+            effective_a11y = "WCAG_AAA"
+            adaptations.append(f"Domain signals ({', '.join(rec.get('matched_signals', []))}) elevated accessibility target to WCAG_AAA.")
+        elif dim == "ux_micro_experience" and val == "keyboard_first_navigation" and not keyboard_first:
+            keyboard_first = True
+            adaptations.append(f"Domain signals ({', '.join(rec.get('matched_signals', []))}) enabled keyboard-first navigation.")
+        elif dim == "typography_style" and not prefs.get("typography_style", {}).get("value"):
+            typography = val
 
     return {
         "project_name": name,
         "category": category,
         "target_users": target_users or "General software users",
-        "layout_strategy": baseline["layout_strategy"],
+        "layout_strategy": layout_pref or baseline["layout_strategy"],
         "rationale": baseline["rationale"],
         "effective_decisions": {
             "theme_mode": theme_mode,
+            "surface_philosophy": surface_pref,
             "density": effective_density,
             "navigation": nav_style,
-            "typography": baseline["recommended_typography"],
-            "keyboard_first": baseline["keyboard_first"],
-            "accessibility_target": accessibility_level,
+            "typography": typography,
+            "ux_micro_experience": ux_micro,
+            "data_display_grammar": data_grammar,
+            "motion_intensity": motion,
+            "loading_experience": loading_exp,
+            "keyboard_first": keyboard_first,
+            "accessibility_target": effective_a11y,
         },
         "context_adaptations": adaptations,
         "recommended_preferences": recommended_prefs,

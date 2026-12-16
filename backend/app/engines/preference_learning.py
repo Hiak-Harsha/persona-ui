@@ -116,6 +116,13 @@ def _bradley_terry_update(winner_score: float, loser_score: float, k: float = 0.
     return round(new_winner, 4), round(new_loser, 4)
 
 
+def _get_dimension_options(preference_key: str) -> list[str]:
+    for item in TRAINING_DIMENSIONS:
+        if item["preference_key"] == preference_key:
+            return [opt["value"] for opt in item.get("options", [])]
+    return []
+
+
 def record_pairwise_comparison(
     db: Session,
     user_id: str,
@@ -127,7 +134,7 @@ def record_pairwise_comparison(
     context_category: Optional[str] = None,
     notes: str = "",
 ) -> Preference:
-    """Record a pairwise comparison and update preference strength, confidence, and Bradley-Terry score."""
+    """Record a pairwise comparison and update per-option Bradley-Terry scores, strength, and confidence."""
     obs = PreferenceObservation(
         user_id=user_id,
         profile_id=profile.id,
@@ -151,15 +158,22 @@ def record_pairwise_comparison(
         .first()
     )
 
+    known_opts = _get_dimension_options(preference_key)
     if pref is None:
-        new_bt, _ = _bradley_terry_update(1.0, 1.0)
+        scores: dict[str, float] = {opt: 1.0 for opt in known_opts}
+        w_score = scores.get(str(winner_value), 1.0)
+        l_score = scores.get(str(loser_value), 1.0)
+        new_w, new_l = _bradley_terry_update(w_score, l_score)
+        scores[str(winner_value)] = new_w
+        if str(loser_value) != str(winner_value):
+            scores[str(loser_value)] = new_l
         pref = Preference(
             profile_id=profile.id,
             dimension=dimension,
             preference_key=preference_key,
-            selected_value={"value": winner_value},
-            strength=0.65,
-            confidence=0.6,
+            selected_value={"value": winner_value, "scores": scores},
+            strength=0.62,
+            confidence=0.52,
             category="contextual" if context_category else "explicit",
             source="pairwise",
             observation_count=1,
@@ -167,33 +181,53 @@ def record_pairwise_comparison(
             confirmation_status="confirmed",
             explanation=f"Selected '{winner_value}' over '{loser_value}' in pairwise comparison.",
             evidence=[f"Pairwise #1: {winner_value} > {loser_value}"],
-            bt_score=new_bt,
+            bt_score=new_w,
         )
         db.add(pref)
     else:
-        current_val = pref.selected_value.get("value") if isinstance(pref.selected_value, dict) else pref.selected_value
-        same_winner = current_val == winner_value
-        if same_winner:
-            new_bt, _ = _bradley_terry_update(pref.bt_score, 1.0)
-            pref.bt_score = new_bt
-            pref.strength = round(min(1.0, pref.strength + 0.08), 3)
-            pref.confidence = round(min(0.99, pref.confidence + 0.1), 3)
+        existing_scores = {}
+        if isinstance(pref.selected_value, dict):
+            existing_scores = dict(pref.selected_value.get("scores") or {})
+            prev_val = pref.selected_value.get("value")
         else:
-            new_bt, _ = _bradley_terry_update(1.0, pref.bt_score)
-            pref.bt_score = new_bt
-            if new_bt >= 1.0:
-                pref.selected_value = {"value": winner_value}
-            pref.strength = round(max(0.35, pref.strength - 0.05), 3)
-            pref.confidence = round(max(0.35, pref.confidence - 0.05), 3)
+            prev_val = pref.selected_value
+        for opt in known_opts:
+            existing_scores.setdefault(opt, 1.0)
+        if prev_val is not None and str(prev_val) not in existing_scores:
+            existing_scores[str(prev_val)] = float(pref.bt_score or 1.0)
 
-        pref.observation_count += 1
+        w_key = str(winner_value)
+        l_key = str(loser_value)
+        new_w, new_l = _bradley_terry_update(
+            float(existing_scores.get(w_key, 1.0)),
+            float(existing_scores.get(l_key, 1.0)),
+        )
+        existing_scores[w_key] = new_w
+        if l_key != w_key:
+            existing_scores[l_key] = new_l
+
+        ranked = sorted(existing_scores.items(), key=lambda kv: kv[1], reverse=True)
+        leader_val, leader_score = ranked[0]
+        runner_up_score = ranked[1][1] if len(ranked) > 1 else 1.0
+        margin = max(0.0, leader_score - runner_up_score)
+        total_obs = pref.observation_count + 1
+
+        # Uncertainty-aware confidence: grows with observations and clear score separation
+        computed_conf = min(0.98, 0.35 + 0.12 * min(total_obs, 4) + 0.18 * min(margin, 1.0))
+        computed_strength = min(1.0, 0.50 + 0.25 * min(leader_score / max(leader_score + runner_up_score, 1e-6), 1.0) + 0.05 * min(total_obs, 5))
+
+        pref.selected_value = {"value": leader_val, "scores": existing_scores}
+        pref.bt_score = round(leader_score, 4)
+        pref.strength = round(computed_strength, 3)
+        pref.confidence = round(computed_conf, 3)
+        pref.observation_count = total_obs
         pref.source = "pairwise"
         evidence = list(pref.evidence or [])
-        evidence.append(f"Pairwise #{pref.observation_count}: {winner_value} > {loser_value}")
+        evidence.append(f"Pairwise #{total_obs}: {winner_value} > {loser_value}")
         pref.evidence = evidence[-10:]
         pref.explanation = (
-            f"Learned from {pref.observation_count} observation(s); "
-            f"'{pref.selected_value.get('value')}' leads with Bradley-Terry score {pref.bt_score}."
+            f"Learned from {total_obs} observation(s); "
+            f"'{leader_val}' leads with Bradley-Terry score {pref.bt_score} (margin {round(margin, 2)})."
         )
 
     db.commit()
@@ -202,7 +236,7 @@ def record_pairwise_comparison(
 
 
 def get_next_training_pair(db: Session, profile_id: str) -> dict[str, Any]:
-    """Select the most informative next comparison by prioritizing uncalibrated or low-confidence dimensions."""
+    """Select the most informative next comparison by prioritizing low-confidence dimensions and closest contenders."""
     existing = {
         p.preference_key: p
         for p in db.query(Preference).filter(Preference.profile_id == profile_id).all()
@@ -219,15 +253,28 @@ def get_next_training_pair(db: Session, profile_id: str) -> dict[str, Any]:
 
     selected = best_candidate or TRAINING_DIMENSIONS[0]
     opts = selected.get("options", [])
+    pref = existing.get(selected["preference_key"])
+
+    opt_a = opts[0] if len(opts) > 0 else None
+    opt_b = opts[1] if len(opts) > 1 else None
+    if pref and len(opts) >= 3:
+        scores = pref.selected_value.get("scores", {}) if isinstance(pref.selected_value, dict) else {}
+        # Pair the current leader against the strongest un-separated or least-tested challenger
+        obs_count = pref.observation_count or 0
+        sorted_opts = sorted(opts, key=lambda o: float(scores.get(o["value"], 1.0)), reverse=True)
+        opt_a = sorted_opts[0]
+        challenger_idx = 1 + (obs_count % (len(sorted_opts) - 1))
+        opt_b = sorted_opts[challenger_idx]
+
     return {
         **selected,
-        "option_a": opts[0] if len(opts) > 0 else None,
-        "option_b": opts[1] if len(opts) > 1 else None,
+        "option_a": opt_a,
+        "option_b": opt_b,
         "current_confidence": round(lowest_conf if lowest_conf <= 1.0 else 0.0, 2),
         "reason": (
             "No observations recorded yet for this dimension."
             if lowest_conf == 0.0
-            else f"Current confidence is {round(lowest_conf, 2)}; refining preference stability."
+            else f"Current confidence is {round(lowest_conf, 2)}; comparing top contender against challenger to reduce uncertainty."
         ),
     }
 
@@ -291,19 +338,23 @@ def record_correction_feedback(
             )
             db.add(pref)
 
-    # Check if this same correction has appeared across >= 2 distinct projects
-    similar_count = (
+    # Check if this same correction (matching preference_key & new_value) has appeared across >= 2 distinct contexts/projects
+    matching_rows = (
         db.query(PreferenceFeedback)
         .filter(
             PreferenceFeedback.user_id == user_id,
             PreferenceFeedback.preference_key == preference_key,
             PreferenceFeedback.promoted_to_global.is_(False),
         )
-        .count()
+        .all()
     )
+    same_value_rows = [
+        r for r in matching_rows if (r.new_value or {}).get("value") == new_value
+    ]
+    distinct_contexts = {r.project_id or r.id for r in same_value_rows}
     db.commit()
 
-    suggest_promotion = (not promote_to_global) and (similar_count >= 2)
+    suggest_promotion = (not promote_to_global) and (len(distinct_contexts) >= 2)
     return {
         "feedback_id": fb.id,
         "suggest_global_promotion": suggest_promotion,

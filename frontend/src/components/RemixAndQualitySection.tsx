@@ -24,8 +24,12 @@ export function RemixAndQualitySection() {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([]);
   const [instruction, setInstruction] = useState("Make it compact and keep high contrast");
+  const [auditUrl, setAuditUrl] = useState("http://127.0.0.1:3000");
+  const [auditHtml, setAuditHtml] = useState("");
+  const [useBrowser, setUseBrowser] = useState(false);
   const [remixResult, setRemixResult] = useState<RemixResult | null>(null);
   const [evalResult, setEvalResult] = useState<EvalResult | null>(null);
+  const [urlAuditResult, setUrlAuditResult] = useState<EvalResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,6 +75,25 @@ export function RemixAndQualitySection() {
       setEvalResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Evaluation failed (generate a contract first)");
+    }
+  }
+
+  async function runUrlAudit() {
+    if (!auditUrl.trim() && !auditHtml.trim()) return;
+    setError(null);
+    try {
+      const res = await apiRequest<EvalResult>("/designs/audit-url", {
+        method: "POST",
+        body: JSON.stringify({
+          project_id: selectedProjectId || null,
+          url: auditUrl || "https://example.com",
+          html_snapshot: auditHtml,
+          use_browser: useBrowser,
+        }),
+      });
+      setUrlAuditResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Live URL / HTML audit failed");
     }
   }
 
@@ -133,6 +156,14 @@ export function RemixAndQualitySection() {
                   <span className="font-mono font-semibold">{c.code}</span>: {c.message}
                 </div>
               ))}
+              {remixResult.provenance && (
+                <details className="text-[11px] font-mono text-[var(--pui-text-muted)]">
+                  <summary className="cursor-pointer">Provenance &amp; Selected Sources</summary>
+                  <pre className="mt-1 p-2 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-x-auto">
+                    {JSON.stringify(remixResult.provenance, null, 2)}
+                  </pre>
+                </details>
+              )}
             </div>
           )}
         </div>
@@ -188,9 +219,86 @@ export function RemixAndQualitySection() {
                   </div>
                 ))}
               </div>
+
+              {evalResult.anti_patterns_detected.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-mono uppercase text-[var(--pui-danger)]">Anti-Patterns Detected</div>
+                  {evalResult.anti_patterns_detected.map((ap) => (
+                    <div key={ap.pattern} className="p-2 border border-red-200 bg-red-50 text-xs">
+                      <span className="font-mono font-semibold">{ap.pattern}</span>: {ap.detail}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {evalResult.recommendations.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono uppercase text-[var(--pui-accent)]">Actionable Recommendations</div>
+                  <ul className="list-disc pl-4 space-y-1 text-xs">
+                    {evalResult.recommendations.map((rec, i) => (
+                      <li key={i}>{rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </div>
+      </div>
+
+      {/* Live URL & Rendered HTML Audit */}
+      <div className="border border-[var(--pui-border)] bg-[var(--pui-surface)] p-6 space-y-4">
+        <div className="text-[11px] font-mono uppercase text-[var(--pui-accent)]">
+          Rendered Interface &amp; Live URL Audit
+        </div>
+        <div className="grid md:grid-cols-2 gap-3">
+          <input
+            type="url"
+            value={auditUrl}
+            onChange={(e) => setAuditUrl(e.target.value)}
+            placeholder="https://example.com or http://127.0.0.1:3000"
+            aria-label="Target URL to audit"
+            className="px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
+          />
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={useBrowser} onChange={(e) => setUseBrowser(e.target.checked)} />
+            <span>Use Playwright headless browser inspection (when available)</span>
+          </label>
+        </div>
+        <textarea
+          rows={3}
+          value={auditHtml}
+          onChange={(e) => setAuditHtml(e.target.value)}
+          placeholder="Optional: paste rendered HTML snapshot to audit directly..."
+          aria-label="Rendered HTML snapshot"
+          className="w-full px-3 py-2 text-xs font-mono bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
+        />
+        <button
+          type="button"
+          onClick={runUrlAudit}
+          className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px] hover:bg-[var(--pui-accent)]"
+        >
+          Audit Rendered UI →
+        </button>
+
+        {urlAuditResult && (
+          <div className="pt-3 border-t border-[var(--pui-border)] space-y-3">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-mono text-[var(--pui-text-muted)]">RENDERED AUDIT SCORE</span>
+              <span className="font-display text-3xl">{urlAuditResult.overall_score}/100</span>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {urlAuditResult.evidence.map((ev) => (
+                <div key={ev.check} className="flex items-center justify-between text-xs p-2 bg-[var(--pui-bg)] border border-[var(--pui-border)]">
+                  <span className="font-mono text-[11px]">{ev.check}</span>
+                  <span className={`font-mono text-[11px] ${ev.passed ? "text-[var(--pui-ok)]" : "text-[var(--pui-danger)]"}`}>
+                    {ev.passed ? "PASS" : "FAIL"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

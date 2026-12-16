@@ -47,14 +47,47 @@ interface GeneratedSpec {
   };
 }
 
+interface DesignCandidate {
+  id: string;
+  name: string;
+  summary: string;
+  density: string;
+  navigation: string;
+  typography_style: string;
+  overall_score: number;
+  confidence: string;
+  selected: boolean;
+  trade_offs: string;
+  rejection_reason?: string | null;
+  dimension_scores: Record<string, number>;
+  conflicts: Array<{ code: string; severity: string; conflict: string; resolution: string }>;
+  recommendations: Array<{
+    id: string;
+    title: string;
+    problem: string;
+    evidence: string;
+    proposed_change: string;
+    trade_offs: string;
+    verification_criteria: string;
+    confidence: string;
+  }>;
+}
+
+interface DirectionsResponse {
+  recommended_direction: DesignCandidate;
+  candidates: DesignCandidate[];
+}
+
 export function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [selected, setSelected] = useState<ProjectItem | null>(null);
   const [spec, setSpec] = useState<GeneratedSpec | null>(null);
-  const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "frameworks" | "contract">("specimen");
+  const [directions, setDirections] = useState<DirectionsResponse | null>(null);
+  const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "tailwind" | "frameworks" | "contract">("specimen");
   const [overrideNotice, setOverrideNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("developer_tool");
+  const [techStack, setTechStack] = useState("nextjs");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +96,9 @@ export function ProjectsSection() {
     try {
       const data = await apiRequest<ProjectItem[]>("/projects");
       setProjects(data);
-      if (data.length > 0 && !selected) setSelected(data[0]);
+      if (data.length > 0) {
+        setSelected((prev) => (prev ? data.find((p) => p.id === prev.id) || data[0] : data[0]));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects");
     }
@@ -80,13 +115,14 @@ export function ProjectsSection() {
     try {
       const created = await apiRequest<ProjectItem>("/projects", {
         method: "POST",
-        body: JSON.stringify({ name, category, description, tech_stack: "nextjs" }),
+        body: JSON.stringify({ name, category, description, tech_stack: techStack }),
       });
       setName("");
       setDescription("");
       await loadProjects();
       setSelected(created);
       setSpec(null);
+      setDirections(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create project");
     } finally {
@@ -94,13 +130,34 @@ export function ProjectsSection() {
     }
   }
 
-  async function handleGenerate(projectId: string) {
+  async function handleCompareDirections(projectId: string, framework: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiRequest<DirectionsResponse>("/designs/directions", {
+        method: "POST",
+        body: JSON.stringify({ project_id: projectId, framework }),
+      });
+      setDirections(res);
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate design directions");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGenerate(projectId: string, selectedCandidateId?: string) {
     setLoading(true);
     setError(null);
     try {
       const generated = await apiRequest<GeneratedSpec>("/designs/generate", {
         method: "POST",
-        body: JSON.stringify({ project_id: projectId, framework: "nextjs" }),
+        body: JSON.stringify({
+          project_id: projectId,
+          framework: selected?.tech_stack || "nextjs",
+          selected_candidate_id: selectedCandidateId || null,
+        }),
       });
       setSpec(generated);
       setArtifactTab("specimen");
@@ -121,6 +178,7 @@ export function ProjectsSection() {
         body: JSON.stringify({ project_overrides: { [key]: value } }),
       });
       setOverrideNotice(`Applied project override '${key} = ${value}' (Global Profile untouched).`);
+      await loadProjects();
       await handleGenerate(selected.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to apply project override");
@@ -249,8 +307,16 @@ export function ProjectsSection() {
                   <button
                     type="button"
                     disabled={loading}
+                    onClick={() => handleCompareDirections(selected.id, selected.tech_stack || "nextjs")}
+                    className="px-3 py-2 text-[11px] font-mono uppercase tracking-wider border border-[var(--pui-text)] text-[var(--pui-text)] rounded-[2px] hover:bg-[var(--pui-text)] hover:text-[var(--pui-surface)]"
+                  >
+                    Compare 3 Directions
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
                     onClick={() => handleGenerate(selected.id)}
-                    className="px-4 py-2 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-accent)] text-white rounded-[2px] hover:opacity-90"
+                    className="px-4 py-2 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px] hover:bg-[var(--pui-accent)]"
                   >
                     Generate Contract →
                   </button>
@@ -319,10 +385,55 @@ export function ProjectsSection() {
                   </div>
                 )}
 
+              {directions && (
+                <div className="border border-[var(--pui-border)] bg-[var(--pui-bg)]">
+                  <div className="px-4 py-2.5 border-b border-[var(--pui-border)] text-[10px] font-mono uppercase text-[var(--pui-accent)]">
+                    3 Ranked Design Directions (Multi-Objective Reasoning)
+                  </div>
+                  <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
+                    {directions.candidates.map((cand) => (
+                      <div key={cand.id} className="p-4 flex flex-col justify-between space-y-3 bg-[var(--pui-surface)]">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 border border-[var(--pui-border)]">
+                              {cand.selected ? "TOP MATCH" : "ALTERNATIVE"}
+                            </span>
+                            <span className="font-mono text-xs font-semibold">{cand.overall_score}/100</span>
+                          </div>
+                          <div className="font-medium text-sm">{cand.name}</div>
+                          <p className="text-xs text-[var(--pui-text-muted)]">{cand.summary}</p>
+                          <div className="text-[11px] font-mono text-[var(--pui-text-muted)]">
+                            {cand.density} · {cand.navigation} · {cand.typography_style}
+                          </div>
+                          <div className="text-xs">
+                            <span className="font-mono text-[10px] uppercase text-[var(--pui-text-muted)]">Trade-off: </span>
+                            {cand.trade_offs}
+                          </div>
+                          {cand.recommendations[0] && (
+                            <div className="p-2 bg-[var(--pui-bg)] border border-[var(--pui-border)] text-[11px] space-y-1">
+                              <div className="font-semibold">{cand.recommendations[0].title}</div>
+                              <div className="text-[var(--pui-text-muted)]">{cand.recommendations[0].proposed_change}</div>
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleGenerate(selected.id, cand.id)}
+                          className="w-full py-1.5 text-[11px] font-mono uppercase border border-[var(--pui-text)] hover:bg-[var(--pui-text)] hover:text-[var(--pui-surface)]"
+                        >
+                          Use This Direction →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {spec && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap border-b border-[var(--pui-border)] gap-4">
-                    {(["specimen", "ux", "css", "frameworks", "contract"] as const).map((tab) => (
+                    {(["specimen", "ux", "css", "tailwind", "frameworks", "contract"] as const).map((tab) => (
                       <button
                         key={tab}
                         type="button"
@@ -339,6 +450,8 @@ export function ProjectsSection() {
                           ? "UX & A11y Spec"
                           : tab === "css"
                           ? "CSS Variables"
+                          : tab === "tailwind"
+                          ? "Tailwind Config"
                           : tab === "frameworks"
                           ? "Vue / Svelte / Figma"
                           : "Contract JSON"}
@@ -396,6 +509,12 @@ export function ProjectsSection() {
                   {artifactTab === "css" && (
                     <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-72">
                       {spec.css_variables}
+                    </pre>
+                  )}
+
+                  {artifactTab === "tailwind" && (
+                    <pre className="text-xs font-mono p-4 bg-[var(--pui-bg)] border border-[var(--pui-border)] overflow-auto max-h-72">
+                      {spec.tailwind_config}
                     </pre>
                   )}
 

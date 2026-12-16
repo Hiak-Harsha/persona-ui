@@ -58,11 +58,18 @@ export function IntegrationsSection() {
   }
 
   async function toggleConsent(next: boolean) {
+    const prev = consent;
     setConsent(next);
-    await apiRequest("/auth/settings", {
-      method: "PATCH",
-      body: JSON.stringify({ behavioral_learning_consent: next }),
-    });
+    setError(null);
+    try {
+      await apiRequest("/auth/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ behavioral_learning_consent: next }),
+      });
+    } catch (err) {
+      setConsent(prev);
+      setError(err instanceof Error ? err.message : "Failed to update consent setting");
+    }
   }
 
   const setupCommand = bundle
@@ -80,7 +87,7 @@ export function IntegrationsSection() {
     <div className="space-y-6">
       <header className="border-b border-[var(--pui-border)] pb-4">
         <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--pui-accent)]">
-          06 · AGENT ECOSYSTEM &amp; PRIVACY
+          07 · AGENT ECOSYSTEM &amp; PRIVACY
         </div>
         <h1 className="font-display text-4xl mt-1">Integrations &amp; Governance</h1>
       </header>

@@ -27,18 +27,24 @@ def build_design_dna(
         "palette": extracted.get("palette", []),
     }
 
+    detected_fonts = extracted.get("fonts_detected", [])
+    heading_font = (
+        detected_fonts[0]
+        if detected_fonts
+        else "Newsreader, Georgia, serif"
+        if typo_style == "editorial_serif"
+        else "JetBrains Mono, monospace"
+        if typo_style == "technical_mono"
+        else "Inter, system-ui, sans-serif"
+    )
+    body_font = detected_fonts[1] if len(detected_fonts) > 1 else (detected_fonts[0] if detected_fonts else "Inter, system-ui, sans-serif")
+
     typography_system = {
         "style": typo_style,
-        "heading_font": (
-            "Newsreader, Georgia, serif"
-            if typo_style == "editorial_serif"
-            else "JetBrains Mono, monospace"
-            if typo_style == "technical_mono"
-            else "Inter, system-ui, sans-serif"
-        ),
-        "body_font": "Inter, system-ui, sans-serif",
+        "heading_font": heading_font,
+        "body_font": body_font,
         "scale_ratio": 1.25 if density == "spacious" else 1.15,
-        "detected_fonts": extracted.get("fonts_detected", []),
+        "detected_fonts": detected_fonts,
     }
 
     layout_system = {
@@ -88,6 +94,30 @@ def build_design_dna(
     }
     overall = round(sum(observable_confidence.values()) / len(observable_confidence), 2)
 
+    observed_props: list[str] = []
+    inferred_props: list[str] = []
+    unobservable_props: list[str] = []
+
+    if is_screenshot:
+        observed_props.extend(["color_system.palette", "color_system.theme_mode", "layout_system.aspect_ratio"])
+        inferred_props.extend(["layout_system.density", "spacing_system", "shape_and_elevation"])
+        unobservable_props.extend(["motion_system", "ux_patterns.keyboard_shortcuts", "ux_patterns.inline_editing", "hover_focus_states"])
+    elif source_type == "url":
+        if extracted.get("colors_detected") or extracted.get("background_hex"):
+            observed_props.append("color_system")
+        else:
+            inferred_props.append("color_system")
+        if detected_fonts:
+            observed_props.append("typography_system.detected_fonts")
+        else:
+            inferred_props.append("typography_system")
+        observed_props.append("layout_system.navigation_pattern")
+        inferred_props.extend(["layout_system.density", "spacing_system"])
+        unobservable_props.extend(["runtime_js_states", "hover_focus_transitions"])
+    else:
+        inferred_props.extend(["color_system", "typography_system", "layout_system", "spacing_system"])
+        unobservable_props.extend(["computed_css", "exact_hex_palette"])
+
     return {
         "color_system": color_system,
         "typography_system": typography_system,
@@ -102,6 +132,9 @@ def build_design_dna(
         "provenance": {
             "source_type": source_type,
             "source_method": extracted.get("source_method", "unknown"),
+            "observed_properties": observed_props,
+            "inferred_properties": inferred_props,
+            "unobservable_properties": unobservable_props,
         },
     }
 

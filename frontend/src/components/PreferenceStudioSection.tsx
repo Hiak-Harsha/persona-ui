@@ -216,6 +216,31 @@ export function PreferenceStudioSection() {
     }
   }
 
+  async function chooseMulti(winner: string, losers: string[]) {
+    if (!pair) return;
+    setLoading(true);
+    setError(null);
+    try {
+      for (const loser of losers) {
+        await apiRequest("/preferences/training/compare", {
+          method: "POST",
+          body: JSON.stringify({
+            profile_id: pair.profile_id,
+            dimension: pair.dimension,
+            preference_key: pair.preference_key,
+            winner_value: winner,
+            loser_value: loser,
+          }),
+        });
+      }
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Comparison failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function exportPersonaJson() {
     try {
       const me = await apiRequest<{ id: string }>("/profiles/me");
@@ -281,13 +306,13 @@ export function PreferenceStudioSection() {
 
             <div className={`grid gap-4 ${options.length >= 3 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2"}`}>
               {options.map((opt) => {
-                const other = options.find((o) => o.value !== opt.value) || opt;
+                const losers = options.filter((o) => o.value !== opt.value).map((o) => o.value);
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     disabled={loading}
-                    onClick={() => choose(opt.value, other.value)}
+                    onClick={() => (losers.length > 0 ? chooseMulti(opt.value, losers) : choose(opt.value, opt.value))}
                     className="text-left p-3.5 border border-[var(--pui-border)] hover:border-[var(--pui-text)] transition-colors space-y-3 group flex flex-col justify-between"
                   >
                     <RichOptionSpecimen prefKey={pair.preference_key} opt={opt} />

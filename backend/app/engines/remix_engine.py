@@ -60,7 +60,19 @@ def execute_remix(
         selected_parts["layout"]["density"] = inst_overrides["density"]
         selected_parts["spacing"]["base_unit_px"] = 4 if inst_overrides["density"] == "compact" else 8
     if "theme_mode" in inst_overrides:
-        selected_parts["colors"]["theme_mode"] = inst_overrides["theme_mode"]
+        new_mode = inst_overrides["theme_mode"]
+        if selected_parts["colors"].get("theme_mode") != new_mode:
+            selected_parts["colors"]["theme_mode"] = new_mode
+            if new_mode == "dark":
+                selected_parts["colors"]["background"] = "#0e0f12"
+                selected_parts["colors"]["surface"] = "#16181d"
+                selected_parts["colors"]["text_primary"] = "#f3f4f6"
+            else:
+                selected_parts["colors"]["background"] = "#f6f5f1"
+                selected_parts["colors"]["surface"] = "#ffffff"
+                selected_parts["colors"]["text_primary"] = "#141413"
+    if inst_overrides.get("simplify_interactions"):
+        selected_parts["motion"] = {"intensity": "minimal", "duration_ms": 90}
 
     conflicts = detect_dna_conflicts(selected_parts)
 

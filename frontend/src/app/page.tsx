@@ -30,6 +30,13 @@ export default function HomePage() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  function selectTab(id: string) {
+    setActiveTab(id);
+    if (typeof window !== "undefined" && window.location.hash !== `#${id}`) {
+      window.history.pushState(null, "", `#${id}`);
+    }
+  }
+
   async function verifySession() {
     const token = getStoredToken();
     if (!token) {
@@ -51,6 +58,15 @@ export default function HomePage() {
 
   useEffect(() => {
     verifySession();
+    const syncFromHash = () => {
+      const h = window.location.hash.replace(/^#/, "");
+      if (NAV_ITEMS.some((item) => item.id === h)) {
+        setActiveTab(h);
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
   }, []);
 
   useEffect(() => {
@@ -68,7 +84,7 @@ export default function HomePage() {
       ) {
         const idx = Number(e.key) - 1;
         if (idx >= 0 && idx < NAV_ITEMS.length) {
-          setActiveTab(NAV_ITEMS[idx].id);
+          selectTab(NAV_ITEMS[idx].id);
         }
       }
     }
@@ -149,7 +165,7 @@ export default function HomePage() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
-                    setActiveTab(item.id);
+                    selectTab(item.id);
                     setMobileNavOpen(false);
                   }}
                   className={`w-full text-left px-5 py-3 text-xs flex items-center gap-3 transition-colors ${
@@ -183,7 +199,7 @@ export default function HomePage() {
       </aside>
 
       <main id="main-content" className="flex-1 min-w-0 p-6 lg:p-10 max-w-6xl">
-        {activeTab === "overview" && <OverviewSection onNavigate={setActiveTab} />}
+        {activeTab === "overview" && <OverviewSection onNavigate={selectTab} />}
         {activeTab === "references" && <ReferencesSection />}
         {activeTab === "preferences" && <PreferenceStudioSection />}
         {activeTab === "projects" && <ProjectsSection />}

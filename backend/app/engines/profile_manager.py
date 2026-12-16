@@ -90,13 +90,21 @@ def resolve_effective_preferences(
                     "explanation": p.explanation,
                 }
 
-    # 1. Global profile
-    global_prof = (
-        db.query(DesignProfile)
-        .filter(DesignProfile.user_id == user_id, DesignProfile.scope_level == "global")
-        .order_by(DesignProfile.is_default.desc())
-        .first()
-    )
+    # 1. Global / base profile (respect project_profile.base_profile_id if set)
+    global_prof = None
+    if project_profile and project_profile.base_profile_id:
+        global_prof = (
+            db.query(DesignProfile)
+            .filter(DesignProfile.id == project_profile.base_profile_id, DesignProfile.user_id == user_id)
+            .first()
+        )
+    if global_prof is None:
+        global_prof = (
+            db.query(DesignProfile)
+            .filter(DesignProfile.user_id == user_id, DesignProfile.scope_level == "global")
+            .order_by(DesignProfile.is_default.desc())
+            .first()
+        )
     if global_prof:
         for p in global_prof.preferences:
             if p.confirmation_status != "disabled":

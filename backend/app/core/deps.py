@@ -33,8 +33,26 @@ def get_current_user(
             .first()
         )
         if api_key:
-            api_key.last_used_at = datetime.now(timezone.utc)
-            db.commit()
+            scopes = set(api_key.scopes or [])
+            is_write = request.method in ("POST", "PUT", "PATCH", "DELETE")
+            if scopes and "*" not in scopes:
+                if is_write and "write" not in scopes:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="API key lacks 'write' scope for mutating requests.",
+                    )
+                if not is_write and not (scopes & {"read", "write"}):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="API key lacks 'read' scope.",
+                    )
+            now = datetime.now(timezone.utc)
+            last_used = api_key.last_used_at
+            if last_used is not None and last_used.tzinfo is None:
+                last_used = last_used.replace(tzinfo=timezone.utc)
+            if last_used is None or (now - last_used).total_seconds() > 300:
+                api_key.last_used_at = now
+                db.commit()
             user = db.query(User).filter(User.id == api_key.user_id, User.is_active.is_(True)).first()
 
     if user is None:

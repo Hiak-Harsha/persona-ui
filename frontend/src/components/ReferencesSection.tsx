@@ -45,6 +45,7 @@ export function ReferencesSection() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("developer_tool");
   const [description, setDescription] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +90,31 @@ export function ReferencesSection() {
       setSelected(created);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create reference");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAddUrl(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sourceUrl.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const created = await apiRequest<ReferenceItem>("/references/url", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title || sourceUrl,
+          source_url: sourceUrl,
+          category,
+        }),
+      });
+      setTitle("");
+      setSourceUrl("");
+      await loadRefs();
+      setSelected(created);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "URL inspection failed");
     } finally {
       setLoading(false);
     }
@@ -236,6 +262,26 @@ export function ReferencesSection() {
         </form>
       </div>
 
+      <form onSubmit={handleAddUrl} className="p-4 border border-[var(--pui-border)] bg-[var(--pui-surface)] flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+        <span className="text-[11px] font-mono uppercase text-[var(--pui-accent)] shrink-0">Inspect Public URL</span>
+        <input
+          type="url"
+          required
+          placeholder="https://linear.app or https://stripe.com"
+          value={sourceUrl}
+          onChange={(e) => setSourceUrl(e.target.value)}
+          aria-label="Public website URL"
+          className="flex-1 px-3 py-1.5 text-xs bg-[var(--pui-bg)] border border-[var(--pui-border)] rounded-[2px]"
+        />
+        <button
+          type="submit"
+          disabled={loading || !sourceUrl}
+          className="px-4 py-1.5 text-[11px] font-mono uppercase tracking-wider bg-[var(--pui-text)] text-[var(--pui-surface)] rounded-[2px] hover:bg-[var(--pui-accent)] disabled:opacity-40 shrink-0"
+        >
+          Ingest URL DNA →
+        </button>
+      </form>
+
       <div className="grid md:grid-cols-12 border border-[var(--pui-border)] bg-[var(--pui-surface)] divide-y md:divide-y-0 md:divide-x divide-[var(--pui-border)]">
         <div className="md:col-span-4 divide-y divide-[var(--pui-border)]">
           <div className="p-3 bg-[var(--pui-bg)] space-y-2">
@@ -267,6 +313,7 @@ export function ReferencesSection() {
                 <option value="developer_tool">Dev</option>
                 <option value="ai_research">AI</option>
                 <option value="portfolio">Portfolio</option>
+                <option value="analytics">Analytics</option>
                 <option value="saas">SaaS</option>
               </select>
             </div>

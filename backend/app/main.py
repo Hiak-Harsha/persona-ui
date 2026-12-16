@@ -11,7 +11,12 @@ import app.models  # noqa: F401  Ensure all models are registered before create_
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    cfg = get_settings()
+    if cfg.APP_ENV == "production":
+        if "dev-secret" in cfg.SECRET_KEY or len(cfg.SECRET_KEY) < 32:
+            raise RuntimeError("Insecure SECRET_KEY configured for production.")
+    else:
+        Base.metadata.create_all(bind=engine)
     yield
 
 

@@ -46,7 +46,14 @@ class DesignGenerateRequest(BaseModel):
     project_id: str
     framework: str = "nextjs"  # nextjs | react | html
     reference_ids: list[str] = Field(default_factory=list)
+    selected_candidate_id: Optional[str] = None
     change_note: str = "Generated design specification"
+
+
+class DesignDirectionsRequest(BaseModel):
+    project_id: str
+    framework: str = "nextjs"
+    reference_ids: list[str] = Field(default_factory=list)
 
 
 class DesignRemixRequest(BaseModel):

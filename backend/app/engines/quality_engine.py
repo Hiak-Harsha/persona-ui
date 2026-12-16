@@ -35,21 +35,32 @@ def evaluate_design_contract(contract: dict[str, Any]) -> dict[str, Any]:
     anti_patterns: list[dict[str, str]] = []
     recommendations: list[str] = []
 
-    # 1. Color contrast check (WCAG)
+    # 1. Color contrast check (WCAG AA or AAA)
+    a11y_rules = ux.get("accessibility_rules", {})
+    wcag_target = a11y_rules.get("wcag_target", "WCAG_AA")
+    min_required = 7.0 if wcag_target == "WCAG_AAA" else 4.5
+
     bg = colors.get("bg", "#0b0e14")
     fg = colors.get("text_primary", "#f1f5f9")
+    accent = colors.get("accent", "#38bdf8")
+    accent_fg = colors.get("accent_fg", "#ffffff")
     contrast = wcag_contrast_ratio(bg, fg)
-    contrast_score = 100.0 if contrast >= 7.0 else 85.0 if contrast >= 4.5 else 45.0
+    accent_contrast = wcag_contrast_ratio(accent, accent_fg)
+
+    contrast_passed = contrast >= min_required and accent_contrast >= 4.5
+    contrast_score = 100.0 if (contrast >= 7.0 and accent_contrast >= 4.5) else 85.0 if contrast_passed else 45.0
     evidence.append(
         {
             "check": "wcag_text_contrast",
-            "measured_value": f"{contrast}:1",
-            "threshold": ">= 4.5:1 (AA)",
-            "passed": contrast >= 4.5,
+            "measured_value": f"{contrast}:1 (accent {accent_contrast}:1)",
+            "threshold": f">= {min_required}:1 ({wcag_target})",
+            "passed": contrast_passed,
         }
     )
-    if contrast < 4.5:
-        recommendations.append(f"Increase text contrast between {fg} and {bg} (currently {contrast}:1, need >= 4.5:1).")
+    if contrast < min_required:
+        recommendations.append(f"Increase text contrast between {fg} and {bg} (currently {contrast}:1, need >= {min_required}:1 for {wcag_target}).")
+    if accent_contrast < 4.5:
+        recommendations.append(f"Increase button contrast between {accent_fg} and {accent} (currently {accent_contrast}:1, need >= 4.5:1).")
 
     # 2. Anti-slop: excessive border radius
     md_radius_str = str(radius.get("md", "6px")).replace("px", "")
@@ -215,53 +226,112 @@ def audit_with_playwright(url: str) -> dict[str, Any] | None:
     except ImportError:
         return None
 
+    from app.core.ssrf import SSRFError, validate_safe_url
+
+    def _safe_route(route) -> None:
+        req_url = route.request.url
+        if req_url.startswith(("http://", "https://")):
+            try:
+                validate_safe_url(req_url)
+            except SSRFError:
+                route.abort("accessdenied")
+                return
+        route.continue_()
+
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            try:
+                browser = p.chromium.launch(headless=True)
+            except Exception:
+                browser = p.chromium.launch(headless=True, channel="chromium")
             page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.route("**/*", _safe_route)
             page.goto(url, wait_until="networkidle", timeout=15000)
-            metrics = page.evaluate(
-                """() => {
-                    const docEl = document.documentElement;
-                    const body = document.body;
-                    const hasHorizontalOverflow = docEl.scrollWidth > window.innerWidth;
-                    const interactiveCount = document.querySelectorAll('a, button, input, select, textarea').length;
-                    const h1 = document.querySelector('h1');
-                    const h1FontSize = h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0;
-                    const bodyFontSize = body ? parseFloat(getComputedStyle(body).fontSize) : 16;
-                    return {
-                        title: document.title,
-                        hasHorizontalOverflow,
-                        interactiveCount,
-                        h1FontSize,
-                        bodyFontSize,
-                        html: docEl.outerHTML
-                    };
-                }"""
-            )
+            validate_safe_url(page.url)
+            viewports = [
+                ("desktop_1280", 1280, 800),
+                ("tablet_768", 768, 1024),
+                ("mobile_375", 375, 812),
+            ]
+            vp_results: list[dict[str, Any]] = []
+            metrics: dict[str, Any] = {}
+            for vp_name, w, h in viewports:
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(150)
+                vp_data = page.evaluate(
+                    """() => {
+                        const docEl = document.documentElement;
+                        const body = document.body;
+                        const hasHorizontalOverflow = docEl.scrollWidth > window.innerWidth;
+                        const interactive = Array.from(document.querySelectorAll('a, button, input, select, textarea'));
+                        let smallTargets = 0;
+                        for (const el of interactive) {
+                            const r = el.getBoundingClientRect();
+                            if (r.width > 0 && r.height > 0 && (r.height < 44 && r.width < 44)) {
+                                smallTargets += 1;
+                            }
+                        }
+                        const h1 = document.querySelector('h1');
+                        const h1FontSize = h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0;
+                        const bodyFontSize = body ? parseFloat(getComputedStyle(body).fontSize) : 16;
+                        return {
+                            hasHorizontalOverflow,
+                            interactiveCount: interactive.length,
+                            smallTargets,
+                            h1FontSize,
+                            bodyFontSize,
+                            html: docEl.outerHTML
+                        };
+                    }"""
+                )
+                vp_results.append({"viewport": vp_name, "width": w, "overflow": bool(vp_data["hasHorizontalOverflow"]), "small_targets": int(vp_data["smallTargets"])})
+                if vp_name == "desktop_1280":
+                    metrics = vp_data
             browser.close()
     except Exception:
         return None
 
-    base = audit_html_document(metrics["html"], url)
-    overflow = bool(metrics["hasHorizontalOverflow"])
-    ratio = round(metrics["h1FontSize"] / max(metrics["bodyFontSize"], 1), 2) if metrics["h1FontSize"] else 0.0
+    base = audit_html_document(metrics.get("html", ""), url)
+    ratio = round(metrics["h1FontSize"] / max(metrics["bodyFontSize"], 1), 2) if metrics.get("h1FontSize") else 0.0
 
-    base["evidence"].extend([
-        {
-            "check": "playwright_no_horizontal_overflow",
-            "measured_value": not overflow,
-            "threshold": "no overflow at 1280px",
-            "passed": not overflow,
-        },
+    for vp in vp_results:
+        passed_vp = not vp["overflow"]
+        base["evidence"].append(
+            {
+                "check": f"playwright_overflow_{vp['viewport']}",
+                "measured_value": passed_vp,
+                "threshold": f"no horizontal overflow at {vp['width']}px",
+                "passed": passed_vp,
+            }
+        )
+        if not passed_vp:
+            base["recommendations"].append(f"Fix horizontal overflow at {vp['viewport']} ({vp['width']}px).")
+
+    mobile_vp = next((v for v in vp_results if v["viewport"] == "mobile_375"), None)
+    if mobile_vp is not None:
+        touch_ok = mobile_vp["small_targets"] == 0
+        base["evidence"].append(
+            {
+                "check": "playwright_mobile_touch_targets",
+                "measured_value": mobile_vp["small_targets"],
+                "threshold": "0 interactive controls < 44x44px on mobile",
+                "passed": touch_ok,
+            }
+        )
+        if not touch_ok:
+            base["recommendations"].append(f"Increase size/padding on {mobile_vp['small_targets']} mobile controls below 44x44px.")
+
+    base["evidence"].append(
         {
             "check": "playwright_computed_heading_ratio",
             "measured_value": ratio,
             "threshold": ">= 1.25",
             "passed": ratio >= 1.25 or ratio == 0.0,
-        },
-    ])
-    if overflow:
-        base["recommendations"].append("Fix horizontal overflow at 1280px desktop viewport.")
-    base["audit_mode"] = "playwright_headless_chromium"
+        }
+    )
+
+    passed_count = sum(1 for e in base["evidence"] if e["passed"])
+    base["overall_score"] = max(0.0, round((passed_count / len(base["evidence"])) * 100.0 - 8.0 * len(base["anti_patterns_detected"]), 1))
+    base["audit_mode"] = "playwright_multi_viewport"
+    base["viewports_tested"] = vp_results
     return base

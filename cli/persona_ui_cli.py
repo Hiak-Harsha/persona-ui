@@ -9,6 +9,7 @@ Usage:
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 import httpx
@@ -31,12 +32,29 @@ def _write_mcp_entry(cfg_path: Path, entry: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="persona-ui", description="PERSONA UI Developer CLI")
-    parser.add_argument("--api-url", default="http://127.0.0.1:8000", help="Base API URL")
-    parser.add_argument("--api-key", default=None, help="PERSONA UI API key (pui_...)")
-    parser.add_argument("--token", default=None, help="JWT Bearer token")
+    parser.add_argument(
+        "--api-url",
+        default=os.environ.get("PERSONA_UI_API_URL", "http://127.0.0.1:8000"),
+        help="Base API URL (or set PERSONA_UI_API_URL)",
+    )
+    parser.add_argument(
+        "--api-key",
+        default=os.environ.get("PERSONA_UI_API_KEY"),
+        help="PERSONA UI API key pui_... (or set PERSONA_UI_API_KEY)",
+    )
+    parser.add_argument(
+        "--token",
+        default=os.environ.get("PERSONA_UI_TOKEN"),
+        help="JWT Bearer token (or set PERSONA_UI_TOKEN)",
+    )
 
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("profile", help="Fetch default personal design profile and preferences")
+    sub.add_parser("projects", help="List registered projects")
+
+    p_dirs = sub.add_parser("directions", help="Generate 3 ranked design directions for a project")
+    p_dirs.add_argument("project_id")
+    p_dirs.add_argument("--framework", default="nextjs")
 
     p_exp = sub.add_parser("export-profile", help="Export default profile as portable .persona.json")
     p_exp.add_argument("--out", default="persona.json", help="Output .persona.json file path")
@@ -56,10 +74,12 @@ def main() -> int:
 
     p_audit = sub.add_parser("audit", help="Audit a live URL (including localhost) for WCAG landmarks and AI-slop")
     p_audit.add_argument("url")
+    p_audit.add_argument("--use-browser", action="store_true", help="Use headless Playwright browser inspection on backend")
 
     p_check = sub.add_parser("check", help="CI/CD guardrail: audit URL and fail (exit 1) if score < --min-score")
     p_check.add_argument("url")
     p_check.add_argument("--min-score", type=float, default=80.0)
+    p_check.add_argument("--use-browser", action="store_true", help="Use headless Playwright browser inspection on backend")
 
     p_setup = sub.add_parser("setup-agent", help="Install PERSONA UI MCP server and skill for AI coding agents")
     p_setup.add_argument(
@@ -155,13 +175,28 @@ def main() -> int:
             )
             res.raise_for_status()
             print(json.dumps(res.json(), indent=2))
+        elif args.command == "projects":
+            res = client.get(f"{base}/api/v1/projects", headers=headers)
+            res.raise_for_status()
+            print(json.dumps(res.json(), indent=2))
+        elif args.command == "directions":
+            res = client.post(
+                f"{base}/api/v1/designs/directions",
+                headers=headers,
+                json={"project_id": args.project_id, "framework": args.framework},
+            )
+            res.raise_for_status()
+            print(json.dumps(res.json(), indent=2))
         elif args.command in ("audit", "check"):
-            page_resp = client.get(args.url, follow_redirects=True)
-            page_resp.raise_for_status()
+            html_snapshot = ""
+            if not getattr(args, "use_browser", False):
+                page_resp = client.get(args.url, follow_redirects=True)
+                page_resp.raise_for_status()
+                html_snapshot = page_resp.text
             res = client.post(
                 f"{base}/api/v1/designs/audit-url",
                 headers=headers,
-                json={"url": args.url, "html_snapshot": page_resp.text},
+                json={"url": args.url, "html_snapshot": html_snapshot, "use_browser": bool(getattr(args, "use_browser", False))},
             )
             res.raise_for_status()
             data = res.json()
@@ -173,4 +208,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except httpx.HTTPStatusError as exc:
+        print(f"HTTP {exc.response.status_code}: {exc.response.text}", file=sys.stderr)
+        sys.exit(1)
+    except httpx.RequestError as exc:
+        print(f"Request error: {exc}", file=sys.stderr)
+        sys.exit(1)

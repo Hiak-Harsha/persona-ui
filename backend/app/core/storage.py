@@ -28,7 +28,7 @@ class LocalStorageBackend:
 
     def _safe_path(self, storage_key: str) -> Path:
         target = (self.base_dir / storage_key).resolve()
-        if not str(target).startswith(str(self.base_dir)):
+        if not target.is_relative_to(self.base_dir):
             raise ValueError("Invalid storage key path traversal attempt.")
         return target
 
