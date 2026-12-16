@@ -157,6 +157,31 @@ TOOLS = [
         },
     },
     {
+        "name": "recommend_palettes",
+        "description": "Recommend Color Hunt-inspired palettes remixed and verified for WCAG AA/AAA contrast for a project category.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_category": {"type": "string"},
+                "description": {"type": "string"},
+                "preferred_polarity": {"type": "string", "description": "auto | light | dark"},
+            },
+        },
+    },
+    {
+        "name": "remix_palette",
+        "description": "Rethink and reformat any 4-hex Color Hunt palette into an accessible, hierarchy-aware UI token system.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "raw_colors": {"type": "array", "items": {"type": "string"}},
+                "target_polarity": {"type": "string", "description": "auto | light | dark"},
+                "project_category": {"type": "string"},
+            },
+            "required": ["raw_colors"],
+        },
+    },
+    {
         "name": "submit_preference_feedback",
         "description": "Submit design correction feedback for a project without mutating global preferences unless requested.",
         "inputSchema": {
@@ -257,6 +282,26 @@ def handle_tool_call(name: str, args: dict) -> dict:
             "use_browser": bool(args.get("use_browser", False)),
         }
         return _call_api("POST", "/api/v1/designs/audit-url", payload)
+    if name == "recommend_palettes":
+        return _call_api(
+            "POST",
+            "/api/v1/palettes/recommend",
+            {
+                "project_category": args.get("project_category", "saas"),
+                "description": args.get("description", ""),
+                "preferred_polarity": args.get("preferred_polarity", "auto"),
+            },
+        )
+    if name == "remix_palette":
+        return _call_api(
+            "POST",
+            "/api/v1/palettes/remix",
+            {
+                "raw_colors": args["raw_colors"],
+                "target_polarity": args.get("target_polarity", "auto"),
+                "project_category": args.get("project_category", "saas"),
+            },
+        )
     if name == "submit_preference_feedback":
         return _call_api("POST", "/api/v1/preferences/feedback", args)
     raise ValueError(f"Unknown tool: {name}")
