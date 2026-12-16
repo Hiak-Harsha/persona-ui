@@ -78,11 +78,27 @@ interface DirectionsResponse {
   candidates: DesignCandidate[];
 }
 
+interface PaletteRecommendation {
+  palette_id: string;
+  name: string;
+  mood: string;
+  match_score: number;
+  source_note: string;
+  polarity: string;
+  raw_source_colors: string[];
+  reformatted_tokens: Record<string, string>;
+  wcag_text_contrast: number;
+  wcag_status: string;
+  remix_rationale: string;
+}
+
 export function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [selected, setSelected] = useState<ProjectItem | null>(null);
   const [spec, setSpec] = useState<GeneratedSpec | null>(null);
   const [directions, setDirections] = useState<DirectionsResponse | null>(null);
+  const [paletteRecs, setPaletteRecs] = useState<PaletteRecommendation[]>([]);
+  const [customHexInput, setCustomHexInput] = useState("#F6F5F1, #EAE6DF, #D9480F, #141413");
   const [artifactTab, setArtifactTab] = useState<"specimen" | "ux" | "css" | "tailwind" | "frameworks" | "contract">("specimen");
   const [overrideNotice, setOverrideNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -169,7 +185,7 @@ export function ProjectsSection() {
     }
   }
 
-  async function applyProjectOverride(key: string, value: string) {
+  async function applyProjectOverride(key: string, value: unknown) {
     if (!selected) return;
     setError(null);
     try {
@@ -177,11 +193,58 @@ export function ProjectsSection() {
         method: "PUT",
         body: JSON.stringify({ project_overrides: { [key]: value } }),
       });
-      setOverrideNotice(`Applied project override '${key} = ${value}' (Global Profile untouched).`);
+      setOverrideNotice(`Applied project override '${key}' (Global Profile untouched).`);
       await loadProjects();
       await handleGenerate(selected.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to apply project override");
+    }
+  }
+
+  async function loadPaletteRecommendations(proj: ProjectItem) {
+    setError(null);
+    try {
+      const res = await apiRequest<{ recommendations: PaletteRecommendation[] }>("/palettes/recommend", {
+        method: "POST",
+        body: JSON.stringify({
+          project_category: proj.category,
+          description: proj.context_brief?.rationale || proj.name,
+        }),
+      });
+      setPaletteRecs(res.recommendations);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to recommend palettes");
+    }
+  }
+
+  async function remixCustomPalette(proj: ProjectItem) {
+    setError(null);
+    const hexes = customHexInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^#[0-9a-fA-F]{6}$/.test(s));
+    if (hexes.length < 2) {
+      setError("Enter at least 2 valid 6-digit hex colors (e.g. #F6F5F1, #D9480F, #141413).");
+      return;
+    }
+    try {
+      const remixed = await apiRequest<Omit<PaletteRecommendation, "palette_id" | "name" | "mood" | "match_score" | "source_note">>("/palettes/remix", {
+        method: "POST",
+        body: JSON.stringify({ raw_colors: hexes, target_polarity: "auto", project_category: proj.category }),
+      });
+      setPaletteRecs((prev) => [
+        {
+          palette_id: "custom-remix",
+          name: "Custom Color Hunt Remix",
+          mood: "custom",
+          match_score: 1.0,
+          source_note: "User-supplied swatches reformatted by PERSONA UI",
+          ...remixed,
+        },
+        ...prev,
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to remix custom palette");
     }
   }
 
@@ -344,6 +407,92 @@ export function ProjectsSection() {
                       >
                         {k}: {String(v)}
                       </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Color Hunt Palette Remix & Recommendations */}
+              <div className="border border-[var(--pui-border)] bg-[var(--pui-bg)] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-mono uppercase text-[var(--pui-accent)]">
+                      Color Hunt Palette Remix (Rethought for WCAG &amp; Hierarchy)
+                    </div>
+                    <p className="text-xs text-[var(--pui-text-muted)]">
+                      Never applies raw swatches blindly—reformats polarity, neutral surfaces, and contrast first.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => loadPaletteRecommendations(selected)}
+                    className="px-3 py-1.5 text-[10px] font-mono uppercase border border-[var(--pui-text)] bg-[var(--pui-surface)] hover:bg-[var(--pui-text)] hover:text-[var(--pui-surface)]"
+                  >
+                    Ask Palette Recommendations
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={customHexInput}
+                    onChange={(e) => setCustomHexInput(e.target.value)}
+                    placeholder="#F6F5F1, #EAE6DF, #D9480F, #141413"
+                    aria-label="Custom 4-hex Color Hunt palette"
+                    className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-[var(--pui-surface)] border border-[var(--pui-border)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => remixCustomPalette(selected)}
+                    className="px-3 py-1.5 text-[10px] font-mono uppercase border border-[var(--pui-border)] bg-[var(--pui-surface)] hover:border-[var(--pui-text)]"
+                  >
+                    Remix Custom Hexes
+                  </button>
+                </div>
+
+                {paletteRecs.length > 0 && (
+                  <div className="grid md:grid-cols-2 gap-3 pt-1">
+                    {paletteRecs.map((pal) => (
+                      <div key={pal.palette_id} className="p-3 border border-[var(--pui-border)] bg-[var(--pui-surface)] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium">{pal.name}</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 border border-[var(--pui-border)]">
+                            {pal.wcag_status} · {pal.wcag_text_contrast}:1
+                          </span>
+                        </div>
+                        <div className="flex gap-1 h-4">
+                          {pal.raw_source_colors.map((hex, i) => (
+                            <div key={i} className="flex-1 border border-[var(--pui-border)]" style={{ backgroundColor: hex }} title={`Raw: ${hex}`} />
+                          ))}
+                        </div>
+                        <div
+                          className="p-2.5 border text-[11px] flex items-center justify-between"
+                          style={{
+                            backgroundColor: pal.reformatted_tokens.bg,
+                            borderColor: pal.reformatted_tokens.border,
+                            color: pal.reformatted_tokens.text_primary,
+                          }}
+                        >
+                          <span>Reformatted {pal.polarity} UI</span>
+                          <span
+                            className="px-2 py-0.5 text-[10px] font-mono"
+                            style={{
+                              backgroundColor: pal.reformatted_tokens.accent,
+                              color: pal.reformatted_tokens.accent_fg,
+                            }}
+                          >
+                            Action
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--pui-text-muted)]">{pal.remix_rationale}</p>
+                        <button
+                          type="button"
+                          onClick={() => applyProjectOverride("palette_tokens", pal.reformatted_tokens)}
+                          className="w-full py-1.5 text-[10px] font-mono uppercase border border-[var(--pui-border)] hover:border-[var(--pui-accent)] hover:text-[var(--pui-accent)]"
+                        >
+                          Apply Remixed Palette →
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}

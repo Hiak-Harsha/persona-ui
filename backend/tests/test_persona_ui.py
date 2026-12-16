@@ -318,3 +318,29 @@ def test_semantic_search_and_guest_sandbox(client):
     assert len(titles) >= 1
     assert any("Editorial" in t for t in titles[:2])
 
+
+def test_color_hunt_palette_remix_and_wcag_guarantee(client):
+    headers = _register_and_auth(client, "eva@example.com", "eva_palette")
+
+    # 1. Recommend palettes for an ai_research project
+    rec_res = client.post(
+        "/api/v1/palettes/recommend",
+        headers=headers,
+        json={"project_category": "ai_research", "description": "Calm editorial research workspace"},
+    )
+    assert rec_res.status_code == 200
+    recs = rec_res.json()["recommendations"]
+    assert len(recs) >= 3
+    assert all(r["wcag_text_contrast"] >= 4.5 for r in recs)
+
+    # 2. Remix a low-contrast pastel Color Hunt palette; PERSONA UI must enforce readable ink >= 7.0:1
+    remix_res = client.post(
+        "/api/v1/palettes/remix",
+        headers=headers,
+        json={"raw_colors": ["#FFB5A7", "#FCD5CE", "#F8EDEB", "#F9DCC4"], "target_polarity": "light", "project_category": "portfolio"},
+    )
+    assert remix_res.status_code == 200
+    remixed = remix_res.json()
+    assert remixed["wcag_text_contrast"] >= 7.0
+    assert remixed["wcag_status"] == "AAA"
+

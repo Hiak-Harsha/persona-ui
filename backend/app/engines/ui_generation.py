@@ -35,7 +35,14 @@ def generate_design_artifacts(
     )
 
     surface_pref = prefs.get("surface_philosophy", {}).get("value")
-    if selected_candidate and selected_candidate.get("colors"):
+    override_palette = prefs.get("palette_tokens", {}).get("value")
+    if isinstance(override_palette, dict) and "bg" in override_palette and "text_primary" in override_palette:
+        colors = {
+            **override_palette,
+            "danger": "#b91c1c" if theme_mode == "light" else "#f87171",
+            "success": "#1b6e42" if theme_mode == "light" else "#34d399",
+        }
+    elif selected_candidate and selected_candidate.get("colors"):
         colors = dict(selected_candidate["colors"])
         colors.pop("theme_mode", None)
     elif surface_pref in SURFACE_PALETTES and SURFACE_PALETTES[surface_pref]["theme_mode"] == theme_mode:

@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, components, designs, integrations, preferences, profiles, projects, references, system
+from app.api.v1 import auth, components, designs, integrations, palettes, preferences, profiles, projects, references, system
 from app.core.config import get_settings
 from app.core.database import Base, engine
 from app.core.rate_limit import rate_limit_dependency
@@ -48,6 +48,7 @@ app.include_router(projects.router, prefix="/api/v1", dependencies=api_deps)
 app.include_router(designs.router, prefix="/api/v1", dependencies=api_deps)
 app.include_router(components.router, prefix="/api/v1", dependencies=api_deps)
 app.include_router(integrations.router, prefix="/api/v1", dependencies=api_deps)
+app.include_router(palettes.router, prefix="/api/v1", dependencies=api_deps)
 
 
 @app.get("/")
